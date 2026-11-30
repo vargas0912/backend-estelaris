@@ -10,7 +10,6 @@ const {
   saleCreateEntregado,
   saleCreateNoCustomer,
   saleCreateNoAddress,
-  saleCreateNoEmployee,
   saleCreateNoDate,
   saleCreateNoItems,
   saleUpdate,
@@ -48,7 +47,7 @@ const testUser = {
  *   2. Crear venta a crédito → 200, genera installments
  *   3. Sin customer_id → 400
  *   4. Sin customer_address_id → 400
- *   5. Sin employee_id → 400
+ *   5. Sin employee_id → 200 (vendedor opcional)
  *   6. Sin sales_date → 400
  *   7. Sin items → 400
  *   8. Sin token → 401
@@ -188,12 +187,66 @@ describe('[SALES] Test api sales /api/sales/', () => {
         .expect(400);
     });
 
-    test('5. Crear venta sin employee_id. Expect 400', async () => {
+    test('5. Crear venta sin employee_id. Expect 200, sin vendedor y con usuario responsable', async () => {
+      const { employee_id: omitted, ...body } = saleCreateContado(customerId, addressId, purchaseId);
+
+      const response = await api
+        .post('/api/sales')
+        .auth(Token, { type: 'bearer' })
+        .set('x-branch-id', '1')
+        .send(body)
+        .expect(200);
+
+      const detail = await api
+        .get(`/api/sales/${response.body.sale.id}`)
+        .auth(Token, { type: 'bearer' })
+        .set('x-branch-id', '1')
+        .expect(200);
+
+      expect(detail.body.sale.employee_id).toBeNull();
+      expect(detail.body.sale.employee).toBeNull();
+      expect(detail.body.sale.user.id).toBe(detail.body.sale.user_id);
+    });
+
+    test('5b. Crear venta con employee_id null. Expect 200, sin vendedor', async () => {
+      const response = await api
+        .post('/api/sales')
+        .auth(Token, { type: 'bearer' })
+        .set('x-branch-id', '1')
+        .send({ ...saleCreateContado(customerId, addressId, purchaseId), employee_id: null })
+        .expect(200);
+
+      expect(response.body.sale.employee_id).toBeNull();
+    });
+
+    test('5c. Crear venta con employee_id. Expect 200, conserva el vendedor', async () => {
+      const response = await api
+        .post('/api/sales')
+        .auth(Token, { type: 'bearer' })
+        .set('x-branch-id', '1')
+        .send(saleCreateContado(customerId, addressId, purchaseId))
+        .expect(200);
+
+      expect(response.body.sale.employee_id).toBe(1);
+    });
+
+    test.each([0, 999999])('5d. Crear venta con employee_id inexistente (%s). Expect 400', async (employeeId) => {
+      const response = await api
+        .post('/api/sales')
+        .auth(Token, { type: 'bearer' })
+        .set('x-branch-id', '1')
+        .send({ ...saleCreateContado(customerId, addressId, purchaseId), employee_id: employeeId })
+        .expect(400);
+
+      expect(JSON.stringify(response.body)).toContain('EMPLOYEE_NOT_FOUND');
+    });
+
+    test.each(['', 'abc'])('5e. Crear venta con employee_id no entero ("%s"). Expect 400', async (employeeId) => {
       await api
         .post('/api/sales')
         .auth(Token, { type: 'bearer' })
         .set('x-branch-id', '1')
-        .send(saleCreateNoEmployee)
+        .send({ ...saleCreateContado(customerId, addressId, purchaseId), employee_id: employeeId })
         .expect(400);
     });
 
@@ -1007,6 +1060,43 @@ describe('[SALES] Test api sales /api/sales/', () => {
       await api
         .get('/api/sales/price-lists')
         .expect(401);
+    });
+  });
+
+  describe('Venta sin vendedor: ciclo de vida', () => {
+    const auth = (req) => req.auth(Token, { type: 'bearer' }).set('x-branch-id', '1');
+    const createWithoutSeller = async (payload) => {
+      const { employee_id: omitted, ...body } = payload;
+      const response = await auth(api.post('/api/sales')).send(body).expect(200);
+      return response.body.sale;
+    };
+
+    test('Actualizar y liquidar venta a crédito sin vendedor. Expect 200', async () => {
+      const sale = await createWithoutSeller(saleCreateCredito(customerId, addressId, purchaseId));
+
+      await auth(api.put(`/api/sales/${sale.id}`)).send({ notes: 'sin vendedor' }).expect(200);
+      const settled = await auth(api.put(`/api/sales/${sale.id}/settle`))
+        .send({ settlement_amount: Number(sale.due_payment), payment_date: '2026-03-05', payment_method: 'Efectivo' })
+        .expect(200);
+
+      expect(settled.body.sale.employee_id).toBeNull();
+      expect(settled.body.sale.status).toBe('Pagado');
+    });
+
+    test('Cancelar venta sin vendedor. Expect 200', async () => {
+      const sale = await createWithoutSeller(saleCreateContado(customerId, addressId, purchaseId));
+
+      const response = await auth(api.put(`/api/sales/${sale.id}/cancel`)).expect(200);
+
+      expect(response.body.sale.employee_id).toBeNull();
+      expect(response.body.sale.status).toBe('Cancelado');
+    });
+
+    test('Eliminar venta sin vendedor. Expect 200', async () => {
+      const sale = await createWithoutSeller(saleCreateContado(customerId, addressId, purchaseId));
+
+      await auth(api.delete(`/api/sales/${sale.id}`)).expect(200);
+      await auth(api.get(`/api/sales/${sale.id}`)).expect(404);
     });
   });
 });

@@ -79,14 +79,6 @@ const saleCreateNoAddress = {
   items: [{ bar_code: 'TEST-001-1', qty: 1, unit_price: 100.00 }]
 };
 
-const saleCreateNoEmployee = {
-  branch_id: 1,
-  customer_id: 1,
-  customer_address_id: 1,
-  sales_date: '2026-03-04',
-  items: [{ bar_code: 'TEST-001-1', qty: 1, unit_price: 100.00 }]
-};
-
 const saleCreateNoDate = {
   branch_id: 1,
   customer_id: 1,
@@ -142,7 +134,6 @@ module.exports = {
   saleCreateEntregado,
   saleCreateNoCustomer,
   saleCreateNoAddress,
-  saleCreateNoEmployee,
   saleCreateNoDate,
   saleCreateNoItems,
   saleUpdate,

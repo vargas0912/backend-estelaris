@@ -88,8 +88,7 @@ const valiAddRecord = [
     .isInt().withMessage(SALES_VALIDATORS.CUSTOMER_ADDRESS_ID_INVALID).bail()
     .toInt(),
   check('employee_id')
-    .exists().withMessage(SALES_VALIDATORS.EMPLOYEE_ID_NOT_EXISTS).bail()
-    .notEmpty().withMessage(SALES_VALIDATORS.EMPLOYEE_ID_IS_EMPTY).bail()
+    .optional({ nullable: true })
     .isInt().withMessage(SALES_VALIDATORS.EMPLOYEE_ID_INVALID).bail()
     .toInt(),
   check('price_list_id')
