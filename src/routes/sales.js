@@ -430,7 +430,6 @@ router.get('/:id', [
  *                - branch_id
  *                - customer_id
  *                - customer_address_id
- *                - employee_id
  *                - sales_date
  *                - items
  *              properties:
@@ -442,6 +441,8 @@ router.get('/:id', [
  *                  type: integer
  *                employee_id:
  *                  type: integer
+ *                  nullable: true
+ *                  description: Vendedor (opcional). El responsable de la venta es el usuario autenticado.
  *                price_list_id:
  *                  type: integer
  *                  nullable: true

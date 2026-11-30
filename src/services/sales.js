@@ -177,7 +177,7 @@ const createSale = async (body, userId) => {
     branch_id: branchId,
     customer_id: customerId,
     customer_address_id: customerAddressId,
-    employee_id: employeeId,
+    employee_id: employeeId = null,
     price_list_id: priceListId,
     sales_date: salesDate,
     sales_type: salesType = 'Contado',
@@ -204,8 +204,10 @@ const createSale = async (body, userId) => {
   });
   if (!address) return { error: 'ADDRESS_NOT_FOUND_OR_NOT_BELONGS_TO_CUSTOMER' };
 
-  const employee = await employees.findByPk(employeeId, { attributes: ['id'] });
-  if (!employee) return { error: 'EMPLOYEE_NOT_FOUND' };
+  if (employeeId !== null) {
+    const employee = await employees.findByPk(employeeId, { attributes: ['id'] });
+    if (!employee) return { error: 'EMPLOYEE_NOT_FOUND' };
+  }
 
   const branch = await branches.findByPk(branchId, { attributes: ['id', 'ticket_prefix'] });
   if (!branch) return { error: 'BRANCH_NOT_FOUND' };

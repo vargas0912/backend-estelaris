@@ -85,7 +85,7 @@ const getActiveCampaigns = async (page = 1, limit = 20) => {
           {
             model: Products,
             as: 'product',
-            attributes: ['id', 'name', 'base_price', 'credit_price', 'bar_code']
+            attributes: ['id', 'name', 'base_price', 'credit_price', 'barcode']
           }
         ]
       },

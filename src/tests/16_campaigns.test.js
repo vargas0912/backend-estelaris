@@ -196,6 +196,41 @@ describe('[CAMPAIGNS] Test api campaigns //api/campaigns/', () => {
     expect(Array.isArray(response.body.data)).toBe(true);
   });
 
+  test('8b. Campañas activas con productos devuelven el barcode del producto. Expect 200', async() => {
+    const day = 24 * 60 * 60 * 1000;
+    const campaign = await api
+      .post('/api/campaigns')
+      .auth(superAdminToken, { type: 'bearer' })
+      .send({
+        name: 'Campaña vigente con productos',
+        start_date: new Date(Date.now() - day).toISOString(),
+        end_date: new Date(Date.now() + day).toISOString(),
+        is_active: true,
+        priority: 100
+      })
+      .expect(201);
+    const campaignId = campaign.body.data.id;
+
+    await api
+      .post('/api/campaignProducts')
+      .auth(superAdminToken, { type: 'bearer' })
+      .send({ campaign_id: campaignId, product_id: 'TEST-001', discount_type: 'percentage', discount_value: 10 })
+      .expect(201);
+
+    const response = await api
+      .get('/api/campaigns/active')
+      .auth(superAdminToken, { type: 'bearer' })
+      .expect(200);
+
+    const active = response.body.data.find((item) => item.id === campaignId);
+    expect(active.campaignProducts[0].product).toHaveProperty('barcode');
+
+    await api
+      .delete(`/api/campaigns/${campaignId}`)
+      .auth(superAdminToken, { type: 'bearer' })
+      .expect(200);
+  });
+
   test('9. Actualizar campaña. Expect 200', async() => {
     const response = await api
       .put(`/api/campaigns/${createdCampaignId}`)

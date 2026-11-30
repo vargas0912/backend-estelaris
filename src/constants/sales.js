@@ -20,8 +20,6 @@ const SALES_VALIDATORS = Object.freeze({
   CUSTOMER_ADDRESS_ID_INVALID: 'La dirección de entrega debe ser un número entero',
 
   // employee_id
-  EMPLOYEE_ID_NOT_EXISTS: 'El vendedor es requerido',
-  EMPLOYEE_ID_IS_EMPTY: 'El vendedor no puede estar vacío',
   EMPLOYEE_ID_INVALID: 'El vendedor debe ser un número entero',
 
   // price_list_id

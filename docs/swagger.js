@@ -1470,7 +1470,7 @@ const swaggerDefinition = {
           branch_id: { type: 'integer' },
           customer_id: { type: 'integer' },
           customer_address_id: { type: 'integer' },
-          employee_id: { type: 'integer' },
+          employee_id: { type: 'integer', nullable: true, description: 'Vendedor (opcional)' },
           user_id: { type: 'integer' },
           price_list_id: { type: 'integer', nullable: true },
           sales_date: { type: 'string', format: 'date' },
