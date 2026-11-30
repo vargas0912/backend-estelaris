@@ -54,7 +54,13 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "globalTeardown": "./kill-process.js",
+    "forceExit": true,
+    "setupFiles": [
+      "./src/tests/setup/env.js"
+    ],
+    "setupFilesAfterEnv": [
+      "./src/tests/setup/http.js"
+    ],
     "testSequencer": "./testSequencer.js"
   },
   "lint-staged": {
