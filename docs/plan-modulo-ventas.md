@@ -18,7 +18,7 @@ La tienda necesita un sistema de ventas que soporte venta de contado y a crédit
 | `customer_address_id` | FK customerAddresses | **Requisito explícito**: la venta debe tener la dirección de entrega asociada |
 | `subtotal` | DECIMAL(12,2) | Desglose financiero consistente con purchases |
 | `discount_amount` | DECIMAL(12,2) | Descuento global del header (como purchases) |
-| `tax_amount` | DECIMAL(12,2) | IVA calculado de las líneas |
+| `tax_amount` | DECIMAL(12,2) | IVA contenido en el precio de las líneas (no se suma al total) |
 | `due_date` | DATEONLY nullable | Calculado: `sales_date + total_days_term` (solo crédito). Esencial para detectar morosos |
 | `price_list_id` | FK priceLists nullable | Registra qué lista de precios se usó |
 

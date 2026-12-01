@@ -268,10 +268,11 @@ const createSale = async (body, userId) => {
 
     // Calcular totales del header
     const subtotal = parseFloat(details.reduce((acc, d) => acc + d.subtotal, 0).toFixed(2));
+    // Los precios ya incluyen IVA: tax_amount solo desglosa el contenido en cada línea
     const taxAmount = parseFloat(details.reduce((acc, d) => {
-      return acc + parseFloat((d.subtotal * d.tax_rate / 100).toFixed(2));
+      return acc + parseFloat((d.subtotal - d.subtotal / (1 + d.tax_rate / 100)).toFixed(2));
     }, 0).toFixed(2));
-    const salesTotal = parseFloat((subtotal + taxAmount - parseFloat(discountAmount)).toFixed(2));
+    const salesTotal = parseFloat((subtotal - parseFloat(discountAmount)).toFixed(2));
 
     // Lógica de lealtad: validar y calcular puntos
     const loyaltyConfig = await getActiveConfig(branchId);
@@ -300,7 +301,7 @@ const createSale = async (body, userId) => {
       const shouldEarn = !isCredit || loyaltyConfig.earn_on_credit;
 
       if (shouldEarn) {
-        pointsEarned = calculateEarnedPoints(loyaltyConfig, subtotal, taxAmount, parseFloat(discountAmount));
+        pointsEarned = calculateEarnedPoints(loyaltyConfig, subtotal, parseFloat(discountAmount));
       }
     }
 

@@ -58,17 +58,12 @@ const getOrCreateCustomerPoints = async (customerId, transaction) => {
 /**
  * Calcula los puntos que ganaría el cliente en una venta.
  * @param {loyaltyConfig} config
- * @param {number} subtotal
- * @param {number} taxAmount
+ * @param {number} subtotal - Ya incluye IVA, por lo que earn_on_tax no suma nada
  * @param {number} discountAmount
  * @returns {number} Puntos enteros calculados
  */
-const calculateEarnedPoints = (config, subtotal, taxAmount, discountAmount) => {
+const calculateEarnedPoints = (config, subtotal, discountAmount) => {
   let base = subtotal;
-
-  if (config.earn_on_tax) {
-    base += taxAmount;
-  }
 
   // Si gana sobre el monto pre-descuento, se suma el descuento de vuelta
   if (config.earn_on_discount) {

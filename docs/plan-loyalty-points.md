@@ -146,7 +146,7 @@ points_earned     DECIMAL(12,2) NOT NULL DEFAULT 0
    → Crear point_transaction(type='redeem', points=-N, reference_type='sale')
    → Decrementar customer_points.total_points
 5. Calcular puntos a ganar según loyalty_config:
-   base = subtotal [±tax_amount según earn_on_tax] [±discount_amount según earn_on_discount]
+   base = subtotal (ya incluye IVA) [+discount_amount según earn_on_discount]
    points_earned = round(base × points_per_peso, rounding_strategy)
 6. Si earn_on_credit_when='sale' (o venta de contado):
    → Acreditar puntos earned inmediatamente

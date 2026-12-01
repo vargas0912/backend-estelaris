@@ -108,6 +108,17 @@ const saleCreateEntregado = (customerId, addressId, purchaseId) => ({
   ]
 });
 
+const saleWithItems = (customerId, addressId, items, extra = {}) => ({
+  branch_id: 1,
+  customer_id: customerId,
+  customer_address_id: addressId,
+  employee_id: 1,
+  sales_date: '2026-03-04',
+  sales_type: 'Contado',
+  items,
+  ...extra
+});
+
 const saleUpdate = {
   invoice: 'FAC-001',
   notes: 'Nota actualizada'
@@ -136,6 +147,7 @@ module.exports = {
   saleCreateNoAddress,
   saleCreateNoDate,
   saleCreateNoItems,
+  saleWithItems,
   saleUpdate,
   saleCreateWithCampaign
 };
