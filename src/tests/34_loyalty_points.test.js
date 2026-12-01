@@ -568,4 +568,65 @@ describe('[LOYALTY POINTS] Test api loyalty /api/loyaltyPoints/', () => {
         .expect(401);
     });
   });
+
+  describe('POST /api/sales — precios con IVA incluido', () => {
+    const putConfig = (changes) => api
+      .put(`/api/loyaltyPoints/config/${configId}`)
+      .auth(Token, { type: 'bearer' })
+      .send(changes)
+      .expect(200);
+    const postSale = (extra = {}) => api
+      .post('/api/sales')
+      .auth(Token, { type: 'bearer' })
+      .set('x-branch-id', '1')
+      .send({
+        branch_id: 1,
+        customer_id: customerId,
+        customer_address_id: addressId,
+        employee_id: 1,
+        sales_date: '2026-03-31',
+        sales_type: 'Contado',
+        items: [{ bar_code: `TEST-001-${purchaseId}`, qty: 10, unit_price: 100.00 }],
+        ...extra
+      });
+
+    beforeAll(async () => {
+      await api
+        .post(`/api/loyaltyPoints/customer/${customerId}/adjust`)
+        .auth(Token, { type: 'bearer' })
+        .send({ amount: 2000, notes: 'Saldo para pruebas de canje' })
+        .expect(200);
+      await putConfig({ max_redeem_pct: '10.00' });
+    });
+
+    afterAll(async () => {
+      await putConfig({ max_redeem_pct: '50.00', earn_on_tax: false, earn_on_discount: false });
+    });
+
+    test('24. max_redeem_pct se calcula sobre el total sin IVA extra. Expect 422', async () => {
+      await postSale({ points_redeemed: 1010 }).expect(422);
+    });
+
+    test('25. Canjear exactamente el máximo permitido. Expect 200', async () => {
+      const response = await postSale({ points_redeemed: 1000 }).expect(200);
+
+      expect(parseFloat(response.body.sale.points_discount)).toBe(100);
+    });
+
+    test('26. earn_on_tax activo: la base es el subtotal, sin IVA extra', async () => {
+      await putConfig({ earn_on_tax: true });
+
+      const response = await postSale().expect(200);
+
+      expect(parseFloat(response.body.sale.points_earned)).toBe(100);
+    });
+
+    test('27. earn_on_discount sigue sumando discount_amount a la base', async () => {
+      await putConfig({ earn_on_tax: false, earn_on_discount: true });
+
+      const response = await postSale({ discount_amount: 100 }).expect(200);
+
+      expect(parseFloat(response.body.sale.points_earned)).toBe(110);
+    });
+  });
 });

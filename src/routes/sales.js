@@ -506,6 +506,7 @@ router.get('/:id', [
  *                      tax_rate:
  *                        type: number
  *                        default: 16
+ *                        description: Informativa. unit_price ya incluye IVA y no se suma al total
  *                      purch_id:
  *                        type: integer
  *                        nullable: true

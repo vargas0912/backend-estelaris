@@ -13,7 +13,8 @@ const {
   saleCreateNoDate,
   saleCreateNoItems,
   saleUpdate,
-  saleCreateWithCampaign
+  saleCreateWithCampaign,
+  saleWithItems
 } = require('./helper/salesData');
 
 const settleBody = (amount) => ({
@@ -1060,6 +1061,74 @@ describe('[SALES] Test api sales /api/sales/', () => {
       await api
         .get('/api/sales/price-lists')
         .expect(401);
+    });
+  });
+
+  describe('POST /api/sales - precios con IVA incluido', () => {
+    const postSale = (items, extra) => api
+      .post('/api/sales')
+      .auth(Token, { type: 'bearer' })
+      .set('x-branch-id', '1')
+      .send(saleWithItems(customerId, addressId, items, extra));
+    const line = (unitPrice, extra = {}) => ({
+      bar_code: `TEST-001-${purchaseId}`, qty: 1, unit_price: unitPrice, ...extra
+    });
+    const credit = (anticipo) => ({
+      sales_type: 'Credito',
+      payment_periods: 'Quincenal',
+      total_days_term: 60,
+      anticipo_amount: anticipo,
+      anticipo_payment_method: 'Efectivo'
+    });
+
+    test('Contado con descuento por línea: total = subtotal e IVA desglosado', async () => {
+      const response = await postSale([
+        line(20000, { discount: 24 }),
+        line(11495, { discount: 24 })
+      ]).expect(200);
+
+      const { sale } = response.body;
+      expect(parseFloat(sale.subtotal)).toBe(23936.20);
+      expect(parseFloat(sale.sales_total)).toBe(23936.20);
+      expect(parseFloat(sale.tax_amount)).toBe(3301.54);
+      expect(parseFloat(sale.due_payment)).toBe(0);
+      expect(sale.details.map(d => parseFloat(d.tax_rate))).toEqual([16, 16]);
+    });
+
+    test('Item con tax_rate explícito: no altera el total', async () => {
+      const response = await postSale([line(1080, { tax_rate: 8 })]).expect(200);
+
+      expect(parseFloat(response.body.sale.sales_total)).toBe(1080);
+      expect(parseFloat(response.body.sale.tax_amount)).toBe(80);
+    });
+
+    test('Descuento de encabezado: total = subtotal - discount_amount', async () => {
+      const response = await postSale([line(1000)], { discount_amount: 100 }).expect(200);
+
+      expect(parseFloat(response.body.sale.sales_total)).toBe(900);
+    });
+
+    test('Crédito con anticipo: due_payment y parcialidades sin IVA extra', async () => {
+      const response = await postSale([line(10000)], credit(2000)).expect(200);
+
+      const { sale } = response.body;
+      expect(parseFloat(sale.due_payment)).toBe(8000);
+      const installmentSum = sale.installments.reduce((acc, i) => acc + parseFloat(i.amount), 0);
+      expect(installmentSum).toBeCloseTo(8000, 2);
+    });
+
+    test('Crédito con anticipo igual al total: queda Pagado', async () => {
+      const response = await postSale([line(10000)], credit(10000)).expect(200);
+
+      expect(response.body.sale.status).toBe('Pagado');
+      expect(parseFloat(response.body.sale.due_payment)).toBe(0);
+    });
+
+    test('Crédito con anticipo mayor al total: ANTICIPO_EXCEEDS_TOTAL', async () => {
+      const response = await postSale([line(10000)], credit(10001));
+
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(response.body)).toContain('ANTICIPO_EXCEEDS_TOTAL');
     });
   });
 

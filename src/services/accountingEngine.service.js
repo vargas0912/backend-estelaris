@@ -177,7 +177,7 @@ const createVoucherWithLines = async ({
  *
  * Asientos base:
  *   Cargo  113 (Clientes)             → sale.sales_total
- *   Abono  411 (Ventas)               → sale.subtotal
+ *   Abono  411 (Ventas)               → sale.sales_total + sale.discount_amount − sale.tax_amount
  *   Abono  212 (IVA por Pagar)        → sale.tax_amount
  *   Cargo  412 (Descuentos s/Ventas)  → sale.discount_amount        [si > 0]
  *
@@ -203,9 +203,11 @@ const generateFromSale = async (saleId) => {
   const period = await findOpenPeriod(date);
 
   const total = parseFloat(sale.sales_total);
-  const subtotal = parseFloat(sale.subtotal);
   const taxAmount = parseFloat(sale.tax_amount);
   const discountAmount = parseFloat(sale.discount_amount || 0);
+  // Ventas neta de IVA. Derivada del total para que también cuadren las ventas
+  // guardadas cuando el IVA se sumaba encima del subtotal.
+  const salesRevenue = parseFloat((total + discountAmount - taxAmount).toFixed(2));
   const pointsDiscount = parseFloat(sale.points_discount || 0);
   const pointsEarned = parseFloat(sale.points_earned || 0);
 
@@ -240,7 +242,7 @@ const generateFromSale = async (saleId) => {
 
   const lines = [
     { account_id: acc113.id, debit: total, credit: 0, description: 'Clientes' },
-    { account_id: acc411.id, debit: 0, credit: subtotal, description: 'Ventas' },
+    { account_id: acc411.id, debit: 0, credit: salesRevenue, description: 'Ventas' },
     { account_id: acc212.id, debit: 0, credit: taxAmount, description: 'IVA por Pagar' }
   ];
 
