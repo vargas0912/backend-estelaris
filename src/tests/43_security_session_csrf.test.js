@@ -167,9 +167,9 @@ describe('[SECURITY] Sesión solo con cookie y CSRF de doble cookie', () => {
     });
 
     test('14. COOKIE_DOMAIN se aplica a las cookies', async() => {
-      process.env.COOKIE_DOMAIN = 'mega-estelaris.cloud';
+      process.env.COOKIE_DOMAIN = 'estelaris.com';
       const res = await request(server.app).get('/api/auth/csrf').expect(204);
-      expect(getCookie(res, 'XSRF-TOKEN')).toMatch(/Domain=mega-estelaris\.cloud/i);
+      expect(getCookie(res, 'XSRF-TOKEN')).toMatch(/Domain=estelaris\.com/i);
     });
   });
 });

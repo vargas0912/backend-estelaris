@@ -13,14 +13,14 @@ configuración se lee de variables de entorno en `src/config/security.js`.
 | `COOKIE_SAMESITE` | `none` / `lax` / `strict` | `none` | `lax` |
 | `COOKIE_SECURE` | `true` / `false` | `true` | `true` |
 | `COOKIE_DOMAIN` | dominio o vacío | vacío | vacío |
-| `FRONTEND_URL` | orígenes separados por coma | vacío (sin CORS) | `https://mega-estelaris.cloud` |
+| `FRONTEND_URL` | orígenes separados por coma | vacío (sin CORS) | `https://estelaris.com` |
 | `TRUST_PROXY` | número de saltos | vacío | `1` (detrás de Nginx) |
 
 Los valores por defecto son compatibles con el front actual, para que este cambio
 se pueda desplegar antes que el front V2. En producción, el servidor avisa en el log
 al arrancar mientras `AUTH_ALLOW_BEARER` siga activo o `CSRF_MODE` no sea `enforce`.
 
-El dominio `mega-estelaris.cloud` es temporal. Al cambiarlo solo hay que actualizar
+El dominio de producción es `estelaris.com`. Al cambiarlo solo hay que actualizar
 `FRONTEND_URL` aquí y `DOMAIN` en `deploy/nginx/site.env` del front.
 
 ## Cómo funciona
@@ -41,7 +41,7 @@ El dominio `mega-estelaris.cloud` es temporal. Al cambiarlo solo hay que actuali
 
 ## Orden de despliegue en el VPS
 
-Producción corre en Docker detrás del Nginx del host, que manda `mega-estelaris.cloud/api/`
+Producción corre en Docker detrás del Nginx del host, que manda `estelaris.com/api/`
 al backend (mismo origen que el front). `FRONTEND_URL` y `TRUST_PROXY=1` ya están puestos.
 
 1. Mergear este PR (no cambia el comportamiento con los valores por defecto).
