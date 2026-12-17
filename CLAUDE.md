@@ -91,6 +91,11 @@ Tests run sequentially (`--runInBand`) with DB reset before each run.
 7. Add privilege constants in `src/constants/privileges.js`
 8. Add seeders for privileges and test data
 
+## Environments
+
+- `main` → produccion (`deploy.yml`), `develop` → staging (`deploy-staging.yml`). PRs go to `develop`; promote with a PR `develop` → `main`.
+- Staging DB is an anonymized copy of production: `scripts/staging/anonimizar.sql`. **When a migration adds a column or table with personal data (names, emails, phones, addresses, RFC, salaries, free-text notes), add it to that script.** CI job "Anonimizar staging" runs it against a freshly migrated DB.
+
 ## API Documentation
 
 Swagger UI available at `http://localhost:3000/documentation`
