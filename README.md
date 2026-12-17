@@ -150,6 +150,29 @@ src/database/seeders/json_files/
 
 > **Nota:** No usar `db:seed:undo:all` antes de este comando. Si la tabla `SequelizeData` tiene registros de seeders de test, el undo fallara porque esos archivos viven en `test_files/` y no en el path por defecto. El `db:drop` resuelve esto directamente.
 
+## Ambientes y despliegue
+
+Hay dos ambientes en el mismo VPS, cada uno con su rama:
+
+| Rama | Ambiente | Workflow |
+|------|----------|----------|
+| `develop` | Staging (pruebas) | `.github/workflows/deploy-staging.yml` |
+| `main` | Produccion | `.github/workflows/deploy.yml` |
+
+Flujo: los PRs van a `develop`; al mergear, staging se actualiza solo y ahi se prueba. Cuando esta bien, un PR de `develop` a `main` lo lleva a produccion. Los hotfix urgentes pueden ir directo a `main` y luego se pasan a `develop`.
+
+Los dos workflows entran por SSH al VPS cuando CI termina bien, cada uno con su propia llave. Mientras no exista el secret `DEPLOY_STAGING_SSH_KEY`, el de staging termina sin hacer nada.
+
+### Base de datos de staging
+
+Staging usa una copia de produccion limpia de datos personales. Despues de importar el dump en la base de staging se corre `scripts/staging/anonimizar.sql` (instrucciones en su encabezado). El script:
+
+- Solo corre en una base cuyo nombre contenga `staging`.
+- Reemplaza nombres, correos, telefonos, RFC y domicilios de clientes, empleados, contactos de proveedores y usuarios (el superadmin conserva su correo), y los montos de nomina y prestamos.
+- Pone a todos los usuarios la misma contrasena de staging, que se pasa como hash en `@staging_password_hash` y no vive en el repo.
+
+CI lo corre en cada PR contra una base recien migrada. Si agregas una tabla con datos personales, agregala al script.
+
 ## Estructura del proyecto
 
 ```

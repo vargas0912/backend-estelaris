@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
   lint:
@@ -65,3 +65,53 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm test
+
+  # Corre scripts/staging/anonimizar.sql contra una base recién migrada, para que
+  # una migración que renombre o quite columnas no lo rompa sin que nadie se entere.
+  staging-anonymize:
+    name: Anonimizar staging
+    runs-on: ubuntu-latest
+    needs: lint
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: estelaris_staging
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      MYSQL_TEST_USER: root
+      MYSQL_TEST_PASSWORD: root
+      MYSQL_TEST_DB_NAME: estelaris_staging
+      MYSQL_TEST_HOST: 127.0.0.1
+      MYSQL_TEST_PORT: 3306
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Migrar base de staging
+        run: npx sequelize-cli db:migrate
+
+      - name: Correr anonimizar.sql
+        run: |
+          HASH=$(node -e "console.log(require('bcryptjs').hashSync('ci-staging', 4))")
+          mysql -h 127.0.0.1 -u root -proot estelaris_staging \
+            -e "SET @staging_password_hash='$HASH'; SOURCE scripts/staging/anonimizar.sql;"

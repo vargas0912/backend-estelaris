@@ -1,0 +1,40 @@
+name: Deploy staging
+
+# Despliega el ambiente de staging por SSH cuando el CI de `develop` termina bien.
+# Producción no cambia: deploy.yml sigue desplegando solo `main`.
+# La llave (secret DEPLOY_STAGING_SSH_KEY) es distinta a la de producción y el
+# servidor solo le permite ejecutar el despliegue de staging.
+# Mientras el secret no exista, el job termina sin hacer nada.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Solo si el CI de develop terminó bien (o si se lanzó a mano)
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Desplegar backend-estelaris en staging
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$SSH_KEY" ]; then
+            echo "::notice::Staging aún no está configurado (falta el secret DEPLOY_STAGING_SSH_KEY). No se desplegó nada."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o ServerAliveInterval=30 mega@"$HOST" deploy-staging
