@@ -124,7 +124,11 @@ const validateReceiveRecord = [
     .toInt(),
   check('items')
     .exists().withMessage(TRANSFERS_VALIDATORS.RECEIVED_ITEMS_NOT_EXISTS).bail()
-    .isArray({ min: 1 }).withMessage(TRANSFERS_VALIDATORS.RECEIVED_ITEMS_INVALID).bail(),
+    .isArray({ min: 1 }).withMessage(TRANSFERS_VALIDATORS.RECEIVED_ITEMS_INVALID).bail()
+    .custom(items => {
+      const ids = items.map(item => Number(item?.detail_id));
+      return new Set(ids).size === ids.length;
+    }).withMessage(TRANSFERS_VALIDATORS.RECEIVED_ITEMS_DUPLICATE_DETAIL).bail(),
   check('items.*.detail_id')
     .isInt().withMessage(TRANSFERS_VALIDATORS.RECEIVED_ITEM_ID_INVALID).bail()
     .toInt(),

@@ -1,10 +1,10 @@
 const { transfers, productStocks } = require('../../models/index');
 const { updateFromTransfer } = require('../../services/productStocks');
-const { dispatchTransfer } = require('../../services/transfers');
+const { dispatchTransfer, receiveTransfer, deleteTransfer } = require('../../services/transfers');
 
 jest.mock('../../models/index', () => ({
-  transfers: { findOne: jest.fn() },
-  transferDetails: {},
+  transfers: { findOne: jest.fn(), findByPk: jest.fn(), destroy: jest.fn() },
+  transferDetails: { update: jest.fn() },
   branches: {},
   users: {},
   employees: {},
@@ -19,7 +19,8 @@ jest.mock('../../services/productStocks', () => ({
   revertFromTransfer: jest.fn()
 }));
 
-const { sequelize } = require('../../models/index');
+const { sequelize, transferDetails } = require('../../models/index');
+const { revertFromTransfer } = require('../../services/productStocks');
 
 const FROM_BRANCH = 1;
 const TO_BRANCH = 2;
@@ -51,6 +52,8 @@ describe('Transfers Service - Unit Tests', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     transfers.findOne.mockReset();
+    transfers.findByPk.mockReset();
+    transfers.findByPk.mockResolvedValue({ id: 10, status: 'Borrador' });
     transaction = {
       commit: jest.fn(),
       rollback: jest.fn(),
@@ -95,6 +98,84 @@ describe('Transfers Service - Unit Tests', () => {
       const result = await dispatchTransfer(10, 1, FROM_BRANCH);
 
       expect(result).toEqual({ error: 'INSUFFICIENT_STOCK', product_id: 'EREN' });
+      expect(transaction.rollback).toHaveBeenCalled();
+    });
+
+    test('debe rechazar el despacho si otro clic ya lo despachó (estado revalidado con bloqueo)', async () => {
+      const transfer = buildTransfer([{ product_id: 'EREN', purch_id: 7, qty: '5.000' }]);
+      transfers.findOne.mockResolvedValueOnce(transfer);
+      transfers.findByPk.mockResolvedValueOnce({ id: 10, status: 'En_Transito' });
+
+      const result = await dispatchTransfer(10, 1, FROM_BRANCH);
+
+      expect(result).toEqual({ error: 'TRANSFER_CANNOT_BE_DISPATCHED' });
+      expect(transfers.findByPk).toHaveBeenCalledWith(10, { transaction, lock: 'UPDATE' });
+      expect(updateFromTransfer).not.toHaveBeenCalled();
+      expect(transfer.save).not.toHaveBeenCalled();
+      expect(transaction.rollback).toHaveBeenCalled();
+    });
+  });
+
+  describe('receiveTransfer', () => {
+    const buildInTransit = () => ({
+      ...buildTransfer([
+        { id: 1, product_id: 'EREN', purch_id: 7, qty: '5.000', dataValues: { id: 1, product_id: 'EREN', purch_id: 7, qty: '5.000' } }
+      ]),
+      status: 'En_Transito'
+    });
+
+    test('debe rechazar la recepción si otro clic ya la recibió (estado revalidado con bloqueo)', async () => {
+      const transfer = buildInTransit();
+      transfers.findOne.mockResolvedValueOnce(transfer);
+      transfers.findByPk.mockResolvedValueOnce({ id: 10, status: 'Recibido' });
+
+      const result = await receiveTransfer(10, [{ detail_id: 1, qty_received: '5.000' }], 1, TO_BRANCH);
+
+      expect(result).toEqual({ error: 'TRANSFER_CANNOT_BE_RECEIVED' });
+      expect(transfers.findByPk).toHaveBeenCalledWith(10, { transaction, lock: 'UPDATE' });
+      expect(transferDetails.update).not.toHaveBeenCalled();
+      expect(updateFromTransfer).not.toHaveBeenCalled();
+      expect(transaction.rollback).toHaveBeenCalled();
+    });
+
+    test('debe rechazar la misma línea repetida en una recepción', async () => {
+      transfers.findOne.mockResolvedValueOnce(buildInTransit());
+
+      const result = await receiveTransfer(10, [
+        { detail_id: 1, qty_received: '5.000' },
+        { detail_id: 1, qty_received: '5.000' }
+      ], 1, TO_BRANCH);
+
+      expect(result).toEqual({ error: 'RECEIVED_ITEMS_DUPLICATE_DETAIL' });
+      expect(sequelize.transaction).not.toHaveBeenCalled();
+      expect(updateFromTransfer).not.toHaveBeenCalled();
+    });
+
+    test('debe recibir cuando el estado sigue En_Transito dentro del bloqueo', async () => {
+      const transfer = buildInTransit();
+      transfers.findOne
+        .mockResolvedValueOnce(transfer)
+        .mockResolvedValueOnce({ id: 10, status: 'Recibido' });
+      transfers.findByPk.mockResolvedValueOnce({ id: 10, status: 'En_Transito' });
+
+      const result = await receiveTransfer(10, [{ detail_id: 1, qty_received: '5.000' }], 1, TO_BRANCH);
+
+      expect(result).toEqual({ id: 10, status: 'Recibido' });
+      expect(updateFromTransfer).toHaveBeenCalledTimes(1);
+      expect(transaction.commit).toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteTransfer', () => {
+    test('no debe regresar stock dos veces si otro clic ya lo canceló', async () => {
+      const transfer = { ...buildTransfer([{ product_id: 'EREN', purch_id: 7, qty: '5.000' }]), status: 'En_Transito' };
+      transfers.findOne.mockResolvedValueOnce(transfer);
+      transfers.findByPk.mockResolvedValueOnce(null); // ya borrado (paranoid) por la otra petición
+
+      const result = await deleteTransfer(10, 1, FROM_BRANCH);
+
+      expect(result).toEqual({ error: 'TRANSFER_CANNOT_BE_DELETED' });
+      expect(revertFromTransfer).not.toHaveBeenCalled();
       expect(transaction.rollback).toHaveBeenCalled();
     });
   });
