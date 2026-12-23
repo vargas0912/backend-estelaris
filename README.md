@@ -169,6 +169,7 @@ Staging usa una copia de produccion limpia de datos personales. Despues de impor
 
 - Solo corre en una base cuyo nombre contenga `staging`.
 - Reemplaza nombres, correos, telefonos, RFC y domicilios de clientes, empleados, contactos de proveedores y usuarios (el superadmin conserva su correo), y los montos de nomina y prestamos.
+- Borra las notas libres (ventas, compras, gastos, traspasos, movimientos de inventario) y las descripciones de las polizas contables. Las cuentas y los montos de la contabilidad se quedan.
 - Pone a todos los usuarios la misma contrasena de staging, que se pasa como hash en `@staging_password_hash` y no vive en el repo.
 
 CI lo corre en cada PR contra una base recien migrada. Si agregas una tabla con datos personales, agregala al script.
