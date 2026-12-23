@@ -110,8 +110,18 @@ jobs:
       - name: Migrar base de staging
         run: npx sequelize-cli db:migrate
 
+      - name: Insertar datos de prueba
+        run: mysql -h 127.0.0.1 -u root -proot estelaris_staging < scripts/staging/ci-datos-prueba.sql
+
       - name: Correr anonimizar.sql
         run: |
           HASH=$(node -e "console.log(require('bcryptjs').hashSync('ci-staging', 4))")
           mysql -h 127.0.0.1 -u root -proot estelaris_staging \
             -e "SET @staging_password_hash='$HASH'; SOURCE scripts/staging/anonimizar.sql;"
+
+      - name: Verificar que no quedaron datos de prueba
+        run: |
+          LEFT=$(mysql -h 127.0.0.1 -u root -proot estelaris_staging -N -e "
+            SELECT (SELECT COUNT(*) FROM suppliers WHERE email LIKE '%@ci.test' OR tax_id NOT LIKE 'XAXX%')
+                 + (SELECT COUNT(*) FROM employees WHERE email LIKE '%@ci.test');")
+          if [ "$LEFT" != "0" ]; then echo "Quedaron $LEFT filas sin anonimizar"; exit 1; fi
