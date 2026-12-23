@@ -114,6 +114,17 @@ const createPayment = async (body, userId) => {
       transaction
     });
 
+    // Revalidar con la fila bloqueada: otro abono simultáneo pudo cambiar el saldo o el estado
+    if (!purchaseForUpdate || purchaseForUpdate.status === 'Cancelado' || purchaseForUpdate.status === 'Pagado') {
+      await transaction.rollback();
+      return { error: 'PURCHASE_NOT_PAYABLE' };
+    }
+
+    if (amount > parseFloat(purchaseForUpdate.due_payment)) {
+      await transaction.rollback();
+      return { error: 'PAYMENT_EXCEEDS_DUE' };
+    }
+
     const newDue = parseFloat((parseFloat(purchaseForUpdate.due_payment) - amount).toFixed(2));
     const newStatus = newDue === 0 ? 'Pagado' : purchaseForUpdate.status;
 
@@ -172,6 +183,13 @@ const deletePayment = async (id) => {
       lock: transaction.LOCK.UPDATE,
       transaction
     });
+
+    // Con el encabezado bloqueado, confirmar que otro clic no borró ya este pago
+    const stillExists = await purchasePayments.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!stillExists) {
+      await transaction.rollback();
+      return { error: 'NOT_FOUND' };
+    }
 
     const restoredAmount = parseFloat(payment.payment_amount);
     const newDue = parseFloat((parseFloat(purchaseForUpdate.due_payment) + restoredAmount).toFixed(2));

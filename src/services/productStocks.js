@@ -239,6 +239,8 @@ const updateFromPurchase = async (purchaseId, details, branchId, userId, transac
     });
 
     if (!created) {
+      // Releer con bloqueo antes de sumar: otra recepción al mismo lote no debe perder su cantidad
+      await stock.reload({ transaction, lock: transaction.LOCK.UPDATE });
       stock.quantity = parseFloat((parseFloat(stock.quantity) + qty).toFixed(3));
       stock.purch_id = purchaseId;
       stock.bar_code = barCode;
@@ -326,6 +328,8 @@ const updateFromTransfer = async (action, transferId, details, fromBranchId, toB
         });
 
         if (!created) {
+          // Releer con bloqueo antes de sumar: otra entrada al mismo lote no debe perder su cantidad
+          await destStock.reload({ transaction, lock: transaction.LOCK.UPDATE });
           destStock.quantity = parseFloat((parseFloat(destStock.quantity) + qtyReceived).toFixed(3));
           destStock.last_count_date = today;
           await destStock.save({ transaction });

@@ -219,6 +219,13 @@ const dispatchTransfer = async (id, userId, reqBranchId) => {
   const transaction = await sequelize.transaction();
 
   try {
+    // Bloquear el encabezado y revalidar: dos clics a la vez no pueden despachar dos veces
+    const locked = await transfers.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== 'Borrador') {
+      await transaction.rollback();
+      return { error: 'TRANSFER_CANNOT_BE_DISPATCHED' };
+    }
+
     // Verificar stock suficiente en el lote de origen (SELECT FOR UPDATE)
     for (const detail of transfer.details) {
       const stock = await productStocks.findOne({
@@ -265,6 +272,12 @@ const receiveTransfer = async (id, receivedItems, userId, reqBranchId) => {
     return { error: 'TRANSFER_CANNOT_BE_RECEIVED' };
   }
 
+  // El mismo detalle no puede venir dos veces en una recepción
+  const detailIds = receivedItems.map(item => Number(item.detail_id));
+  if (new Set(detailIds).size !== detailIds.length) {
+    return { error: 'RECEIVED_ITEMS_DUPLICATE_DETAIL' };
+  }
+
   // Validar que qty_received <= qty enviado por ítem
   for (const item of receivedItems) {
     const detail = transfer.details.find(d => d.id === item.detail_id);
@@ -279,6 +292,13 @@ const receiveTransfer = async (id, receivedItems, userId, reqBranchId) => {
   const transaction = await sequelize.transaction();
 
   try {
+    // Bloquear el encabezado y revalidar: dos clics a la vez no pueden recibir dos veces
+    const locked = await transfers.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== 'En_Transito') {
+      await transaction.rollback();
+      return { error: 'TRANSFER_CANNOT_BE_RECEIVED' };
+    }
+
     // Actualizar qty_received por detalle
     for (const item of receivedItems) {
       await transferDetails.update(
@@ -330,6 +350,13 @@ const deleteTransfer = async (id, userId, reqBranchId) => {
   const transaction = await sequelize.transaction();
 
   try {
+    // Bloquear y revalidar: un despacho, una recepción o un segundo borrado a la vez cambian el estado
+    const locked = await transfers.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== transfer.status) {
+      await transaction.rollback();
+      return { error: 'TRANSFER_CANNOT_BE_DELETED' };
+    }
+
     if (transfer.status === 'En_Transito') {
       // Revertir stock en origen
       await revertFromTransfer(id, transfer.details, transfer.from_branch_id, userId, transaction);

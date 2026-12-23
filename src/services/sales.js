@@ -561,6 +561,19 @@ const cancelSale = async (id, userId) => {
   const transaction = await sequelize.transaction();
 
   try {
+    // Bloquear la venta y revalidar: dos cancelaciones a la vez no pueden regresar el stock dos veces,
+    // y un abono que entró mientras tanto impide cancelar
+    const locked = await sales.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status === 'Cancelado') {
+      await transaction.rollback();
+      return { error: 'SALE_ALREADY_CANCELLED' };
+    }
+    const paymentsNow = await salePayments.count({ where: { sale_id: id }, transaction });
+    if (paymentsNow > 0) {
+      await transaction.rollback();
+      return { error: 'SALE_HAS_ACTIVE_PAYMENTS' };
+    }
+
     // Revertir stock
     for (const detail of sale.details) {
       const qty = parseFloat(detail.qty);
@@ -638,6 +651,18 @@ const deleteSale = async (id, userId) => {
 
   const transaction = await sequelize.transaction();
   try {
+    // Bloquear la venta y revalidar: un segundo clic no puede regresar el stock otra vez
+    const locked = await sales.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked) {
+      await transaction.rollback();
+      return { error: 'NOT_FOUND' };
+    }
+    const paymentsNow = await salePayments.count({ where: { sale_id: id }, transaction });
+    if (paymentsNow > 0) {
+      await transaction.rollback();
+      return { error: 'SALE_HAS_ACTIVE_PAYMENTS' };
+    }
+
     for (const detail of sale.details) {
       const qty = parseFloat(detail.qty);
       const stock = await productStocks.findOne({

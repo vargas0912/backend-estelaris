@@ -204,6 +204,13 @@ const approvePeriod = async (id, userId) => {
   const transaction = await sequelize.transaction();
 
   try {
+    // Bloquear el período y revalidar: una doble aprobación no puede aplicar abonos a préstamos dos veces
+    const locked = await payrollPeriods.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== 'Borrador') {
+      await transaction.rollback();
+      return { error: 'PERIOD_NOT_IN_DRAFT' };
+    }
+
     // Obtener todas las líneas del período con bloqueo
     const lines = await payrollLines.findAll({
       where: { payroll_period_id: period.id },
