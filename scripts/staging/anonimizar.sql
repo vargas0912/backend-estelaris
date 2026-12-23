@@ -107,7 +107,7 @@ SET pp.total_gross      = COALESCE(t.gross, 0.00),
 
 -- Proveedores: la razón social se queda; RFC, domicilio y contacto no -----------------
 UPDATE suppliers SET
-  tax_id       = IF(tax_id IS NULL, NULL, 'XAXX010101000'),
+  tax_id       = IF(tax_id IS NULL, NULL, CONCAT('XAXX', LPAD(id, 9, '0'))),
   address      = IF(address IS NULL, NULL, 'Domicilio de prueba'),
   postal_code  = IF(postal_code IS NULL, NULL, '00000'),
   contact_name = IF(contact_name IS NULL, NULL, CONCAT('Contacto ', id)),
