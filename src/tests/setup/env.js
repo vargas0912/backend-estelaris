@@ -5,3 +5,6 @@
  */
 process.env.AUTH_ALLOW_BEARER = 'true';
 process.env.CSRF_MODE = 'report';
+// Las pruebas de ventas antiguas mandan precios libres para probar totales y pólizas.
+// La revisión de precios se prueba en 46_sale_price_check.test.js, que la enciende.
+process.env.SALE_PRICE_CHECK = 'off';

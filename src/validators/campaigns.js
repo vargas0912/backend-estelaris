@@ -93,6 +93,13 @@ const getActiveCampaignsValidator = [
   ...paginationChecks
 ];
 
+const getSaleCampaignDiscountsValidator = [
+  query('branch_id')
+    .exists().withMessage('La sucursal es requerida')
+    .isInt({ min: 1 }).withMessage('La sucursal debe ser un número entero positivo')
+    .toInt()
+];
+
 const addCampaignBranchesValidator = [
   param('id')
     .exists().withMessage('El ID de la campaña es requerido')
@@ -126,6 +133,7 @@ module.exports = {
   getCampaignValidator,
   getCampaignsValidator,
   getActiveCampaignsValidator,
+  getSaleCampaignDiscountsValidator,
   addCampaignBranchesValidator,
   removeCampaignBranchValidator
 };

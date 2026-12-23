@@ -92,7 +92,7 @@ const addRecord = async (req, res) => {
 
     if (sale && sale.error) {
       const is422 = sale.error.startsWith('INSUFFICIENT_') || sale.error.startsWith('POINTS_');
-      const status = is422 ? 422 : 400;
+      const status = sale.error === 'SALE_PRICES_CHANGED' ? 409 : (is422 ? 422 : 400);
       handleHttpError(res, sale.error, status);
       return;
     }

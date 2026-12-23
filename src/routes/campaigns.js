@@ -8,6 +8,7 @@ const { CAMPAIGN } = require('../constants/modules');
 const {
   getCampaigns,
   getActiveCampaigns,
+  getSaleCampaignDiscounts,
   getCampaign,
   createCampaign,
   updateCampaign,
@@ -25,6 +26,7 @@ const {
   getCampaignValidator,
   getCampaignsValidator,
   getActiveCampaignsValidator,
+  getSaleCampaignDiscountsValidator,
   addCampaignBranchesValidator,
   removeCampaignBranchValidator
 } = require('../validators/campaigns');
@@ -152,6 +154,39 @@ router.get(
   getActiveCampaignsValidator,
   handleValidationErrors,
   getActiveCampaigns
+);
+
+/**
+ * @swagger
+ * /campaigns/active/sale-discounts:
+ *   get:
+ *     summary: Descuentos de campaña vigentes para vender en una sucursal
+ *     description: |
+ *       Un registro por producto: la campaña de mayor prioridad que aplica a la sucursal,
+ *       con el descuento propio de la sucursal cuando existe. Lo usa la pantalla de ventas,
+ *       así que el precio no depende de los permisos de quien vende.
+ *     tags: [Campaigns]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: branch_id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Descuentos por producto
+ *       401:
+ *         description: No autorizado
+ */
+router.get(
+  '/active/sale-discounts',
+  authMiddleware,
+  checkRol([ROLE.USER, ROLE.ADMIN], CAMPAIGN.VIEW_ACTIVE),
+  getSaleCampaignDiscountsValidator,
+  handleValidationErrors,
+  getSaleCampaignDiscounts
 );
 
 /**
