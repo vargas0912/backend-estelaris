@@ -19,6 +19,7 @@ const {
   voidEarnPoints
 } = require('./loyaltyPoints');
 const { LOYALTY_ERRORS } = require('../constants/loyaltyPoints');
+const { computeSaleLinePrices, linePriceMatches, salePriceCheckMode } = require('./salePricing');
 
 const generateTicket = (branchId, branchTicketPrefix, salesDate, saleId) => {
   const yy = salesDate.substring(2, 4);
@@ -233,6 +234,20 @@ const createSale = async (body, userId) => {
     return { error: 'SOME_PRODUCTS_NOT_FOUND_OR_INACTIVE' };
   }
 
+  // El precio lo decide el servidor: si la pantalla mandó otro, se rechaza la venta
+  // para no cobrar algo distinto a lo que vio el cajero.
+  let serverPrices = null;
+  if (salePriceCheckMode() === 'enforce') {
+    serverPrices = await computeSaleLinePrices({
+      branchId,
+      salesType,
+      priceListId,
+      lines: items.map(item => ({ product_id: stockRefMap[item.bar_code].product_id }))
+    });
+    const mismatch = items.some((item, i) => !linePriceMatches(item, serverPrices[i]));
+    if (mismatch) return { error: 'SALE_PRICES_CHANGED' };
+  }
+
   // Calcular due_date para crédito
   let calculatedDueDate = null;
   if (salesType === 'Credito' && totalDaysTerm) {
@@ -245,11 +260,11 @@ const createSale = async (body, userId) => {
 
   try {
     // Calcular subtotales por línea
-    const details = items.map(item => {
+    const details = items.map((item, i) => {
       const { product_id: productId } = stockRefMap[item.bar_code];
       const qty = parseFloat(item.qty);
-      const unitPrice = parseFloat(item.unit_price);
-      const discount = parseFloat(item.discount || 0);
+      const unitPrice = serverPrices ? serverPrices[i].unit_price : parseFloat(item.unit_price);
+      const discount = serverPrices ? serverPrices[i].discount : parseFloat(item.discount || 0);
       const taxRate = parseFloat(item.tax_rate !== undefined ? item.tax_rate : 16);
       const lineSubtotal = parseFloat((qty * unitPrice * (1 - discount / 100)).toFixed(2));
 
@@ -262,7 +277,9 @@ const createSale = async (body, userId) => {
         tax_rate: taxRate,
         subtotal: lineSubtotal,
         notes: item.notes || null,
-        campaign_product_id: item.campaign_product_id || null
+        campaign_product_id: serverPrices
+          ? serverPrices[i].campaign_product_id
+          : (item.campaign_product_id || null)
       };
     });
 
@@ -345,7 +362,8 @@ const createSale = async (body, userId) => {
       customer_address_id: customerAddressId,
       employee_id: employeeId,
       user_id: userId,
-      price_list_id: priceListId || null,
+      // En crédito no aplica la lista de precios
+      price_list_id: (salesType === 'Credito' ? null : priceListId) || null,
       sales_date: salesDate,
       sales_type: salesType,
       payment_periods: salesType === 'Credito' ? paymentPeriods : null,
