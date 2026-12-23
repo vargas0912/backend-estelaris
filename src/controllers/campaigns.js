@@ -2,6 +2,7 @@ const { matchedData } = require('express-validator');
 const { handleHttpError } = require('../utils/handleErorr');
 const { getPaginationParams } = require('../utils/pagination');
 const campaignsService = require('../services/campaigns');
+const { getCampaignDiscountsForBranch } = require('../services/salePricing');
 const {
   ERROR_GET_CAMPAIGNS,
   ERROR_GET_CAMPAIGN,
@@ -51,6 +52,20 @@ const getActiveCampaigns = async (req, res) => {
       data: campaigns,
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }
     });
+  } catch (error) {
+    handleHttpError(res, ERROR_GET_ACTIVE_CAMPAIGNS, 500);
+  }
+};
+
+/**
+ * Descuentos de campaña vigentes en una sucursal, uno por producto,
+ * ya con el descuento propio de la sucursal cuando lo tiene.
+ */
+const getSaleCampaignDiscounts = async (req, res) => {
+  try {
+    const { branch_id: branchId } = matchedData(req);
+    const data = await getCampaignDiscountsForBranch(branchId);
+    res.status(200).json({ ok: true, data });
   } catch (error) {
     handleHttpError(res, ERROR_GET_ACTIVE_CAMPAIGNS, 500);
   }
@@ -273,6 +288,7 @@ const getCampaignStats = async (req, res) => {
 module.exports = {
   getCampaigns,
   getActiveCampaigns,
+  getSaleCampaignDiscounts,
   getCampaign,
   createCampaign,
   updateCampaign,
