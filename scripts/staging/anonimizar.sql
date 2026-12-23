@@ -56,6 +56,7 @@ UPDATE customers SET
 UPDATE customer_addresses SET
   street       = CONCAT('Calle de prueba ', id),
   neighborhood = IF(neighborhood IS NULL, NULL, 'Colonia de prueba'),
+  postal_code  = IF(postal_code IS NULL, NULL, '00000'),
   notes        = NULL;
 
 
@@ -104,8 +105,11 @@ SET pp.total_gross      = COALESCE(t.gross, 0.00),
     pp.total_deductions = COALESCE(t.deductions, 0.00),
     pp.total_net        = COALESCE(t.net, 0.00);
 
--- Proveedores: la razón social y el RFC se quedan; los datos del contacto no -----------
+-- Proveedores: la razón social se queda; RFC, domicilio y contacto no -----------------
 UPDATE suppliers SET
+  tax_id       = IF(tax_id IS NULL, NULL, 'XAXX010101000'),
+  address      = IF(address IS NULL, NULL, 'Domicilio de prueba'),
+  postal_code  = IF(postal_code IS NULL, NULL, '00000'),
   contact_name = IF(contact_name IS NULL, NULL, CONCAT('Contacto ', id)),
   email        = CONCAT('proveedor', id, '@staging.test'),
   phone        = IF(phone IS NULL, NULL, '5550000000'),
@@ -126,12 +130,26 @@ UPDATE sale_payments SET
   reference_number = IF(reference_number IS NULL, NULL, 'REF-PRUEBA'),
   notes            = NULL;
 UPDATE purchase_payments SET
-  reference_number = IF(reference_number IS NULL, NULL, 'REF-PRUEBA');
+  reference_number = IF(reference_number IS NULL, NULL, 'REF-PRUEBA'),
+  notes            = NULL;
 UPDATE sale_deliveries SET
   transport_plate = IF(transport_plate IS NULL, NULL, 'PRUEBA-00'),
   notes           = NULL;
 UPDATE sale_delivery_logs SET location = NULL, notes = NULL;
-UPDATE transfers SET transport_plate = IF(transport_plate IS NULL, NULL, 'PRUEBA-00');
+UPDATE transfers SET
+  transport_plate = IF(transport_plate IS NULL, NULL, 'PRUEBA-00'),
+  notes           = NULL;
+UPDATE transfer_details SET notes = NULL;
+UPDATE purchases SET notes = NULL;
+UPDATE stock_movements SET notes = NULL;
+
+-- Gastos: las notas son texto libre y pueden traer nombres -------------------------
+UPDATE expenses SET notes = NULL;
+
+-- Contabilidad: las descripciones pueden nombrar clientes, proveedores o empleados ----
+-- Las cuentas y los montos se quedan, para que los reportes cuadren igual.
+UPDATE accounting_vouchers SET description = CONCAT('Póliza ', type, ' ', folio);
+UPDATE accounting_voucher_lines SET description = NULL;
 
 -- Avisos: pueden mencionar clientes o empleados -------------------------------------
 UPDATE notifications SET
