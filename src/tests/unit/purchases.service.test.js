@@ -58,8 +58,12 @@ const mockPurchase = {
 };
 
 describe('Purchases Service - Unit Tests', () => {
+  let tx;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    tx = { commit: jest.fn(), rollback: jest.fn(), LOCK: { UPDATE: 'UPDATE' } };
+    sequelize.transaction.mockResolvedValue(tx);
   });
 
   describe('getAllPurchases', () => {
@@ -245,6 +249,40 @@ describe('Purchases Service - Unit Tests', () => {
 
       expect(mockData.status).toBe('Pagado');
       expect(mockData.payment_method).toBe('Transferencia');
+      expect(mockData.save).toHaveBeenCalledWith({ transaction: tx });
+      expect(purchases.findByPk).toHaveBeenCalledWith(1, { transaction: tx, lock: 'UPDATE' });
+      expect(tx.commit).toHaveBeenCalled();
+    });
+
+    test('no debe permitir regresar a Pendiente una compra ya recibida', async () => {
+      const mockData = {
+        ...mockPurchase,
+        status: 'Recibido',
+        received_at: '2026-02-25',
+        save: jest.fn()
+      };
+      purchases.findByPk.mockResolvedValue(mockData);
+
+      const result = await updatePurchase(1, { status: 'Pendiente' });
+
+      expect(result).toEqual({ error: 'PURCHASE_ALREADY_RECEIVED' });
+      expect(mockData.save).not.toHaveBeenCalled();
+      expect(mockData.status).toBe('Recibido');
+      expect(tx.rollback).toHaveBeenCalled();
+    });
+
+    test('debe permitir regresar a Pendiente una compra pagada que no se ha recibido', async () => {
+      const mockData = {
+        ...mockPurchase,
+        status: 'Pagado',
+        received_at: null,
+        save: jest.fn().mockResolvedValue({})
+      };
+      purchases.findByPk.mockResolvedValue(mockData);
+
+      await updatePurchase(1, { status: 'Pendiente' });
+
+      expect(mockData.status).toBe('Pendiente');
       expect(mockData.save).toHaveBeenCalled();
     });
   });
@@ -304,7 +342,7 @@ describe('Purchases Service - Unit Tests', () => {
 
       const result = await deletePurchase(1);
 
-      expect(purchases.destroy).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(purchases.destroy).toHaveBeenCalledWith({ where: { id: 1 }, transaction: tx });
       expect(result).toBe(1);
     });
   });

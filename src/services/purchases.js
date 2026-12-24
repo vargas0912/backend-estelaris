@@ -255,16 +255,43 @@ const createPurchase = async (body, userId) => {
 };
 
 const updatePurchase = async (id, body) => {
-  const data = await purchases.findByPk(id);
+  const transaction = await sequelize.transaction();
 
-  if (!data) {
-    return { data: { msg: 'NOT_FOUND' } };
+  try {
+    const data = await purchases.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+
+    if (!data) {
+      await transaction.rollback();
+      return { data: { msg: 'NOT_FOUND' } };
+    }
+
+    const error = validatePurchaseUpdate(data, body);
+    if (error) {
+      await transaction.rollback();
+      return { error };
+    }
+
+    applyPurchaseUpdate(data, body);
+
+    const result = await data.save({ transaction });
+    await transaction.commit();
+    return result;
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
   }
+};
 
-  if (data.status === 'Cancelado') {
-    return { error: 'PURCHASE_ALREADY_CANCELLED' };
+// Una compra que ya entró al inventario no puede volver a Pendiente: se podría recibir otra vez
+const validatePurchaseUpdate = (data, body) => {
+  if (data.status === 'Cancelado') return 'PURCHASE_ALREADY_CANCELLED';
+  if (body.status === 'Pendiente' && data.status !== 'Pendiente' && data.received_at) {
+    return 'PURCHASE_ALREADY_RECEIVED';
   }
+  return null;
+};
 
+const applyPurchaseUpdate = (data, body) => {
   const {
     status,
     payment_method: paymentMethod,
@@ -280,40 +307,57 @@ const updatePurchase = async (id, body) => {
   data.due_date = dueDate !== undefined ? dueDate : data.due_date;
   data.due_payment = duePayment !== undefined ? duePayment : data.due_payment;
   data.invoice_number = invoiceNumber !== undefined ? invoiceNumber : data.invoice_number;
-
-  const result = await data.save();
-  return result;
 };
 
 const cancelPurchase = async (id) => {
-  const data = await purchases.findByPk(id);
+  const transaction = await sequelize.transaction();
 
-  if (!data) {
-    return { error: 'NOT_FOUND' };
+  try {
+    const data = await purchases.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+
+    if (!data) {
+      await transaction.rollback();
+      return { error: 'NOT_FOUND' };
+    }
+
+    if (data.status === 'Cancelado') {
+      await transaction.rollback();
+      return { error: 'PURCHASE_ALREADY_CANCELLED' };
+    }
+
+    data.status = 'Cancelado';
+    const result = await data.save({ transaction });
+    await transaction.commit();
+    return result;
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
   }
-
-  if (data.status === 'Cancelado') {
-    return { error: 'PURCHASE_ALREADY_CANCELLED' };
-  }
-
-  data.status = 'Cancelado';
-  const result = await data.save();
-  return result;
 };
 
 const deletePurchase = async (id) => {
-  const data = await purchases.findByPk(id);
+  const transaction = await sequelize.transaction();
 
-  if (!data) {
-    return { error: 'NOT_FOUND' };
+  try {
+    const data = await purchases.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+
+    if (!data) {
+      await transaction.rollback();
+      return { error: 'NOT_FOUND' };
+    }
+
+    if (data.status !== 'Pendiente') {
+      await transaction.rollback();
+      return { error: 'PURCHASE_CANNOT_BE_DELETED' };
+    }
+
+    const result = await purchases.destroy({ where: { id }, transaction });
+    await transaction.commit();
+    return result;
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
   }
-
-  if (data.status !== 'Pendiente') {
-    return { error: 'PURCHASE_CANNOT_BE_DELETED' };
-  }
-
-  const result = await purchases.destroy({ where: { id } });
-  return result;
 };
 
 const receivePurchase = async (id, userId) => {
@@ -332,13 +376,20 @@ const receivePurchase = async (id, userId) => {
     return { error: 'NOT_FOUND' };
   }
 
-  if (purchase.status !== 'Pendiente') {
+  if (purchase.status !== 'Pendiente' || purchase.received_at) {
     return { error: 'PURCHASE_CANNOT_BE_RECEIVED' };
   }
 
   const transaction = await sequelize.transaction();
 
   try {
+    // Bloquear el encabezado y revalidar: dos clics a la vez no pueden sumar el inventario dos veces
+    const locked = await purchases.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!locked || locked.status !== 'Pendiente' || locked.received_at) {
+      await transaction.rollback();
+      return { error: 'PURCHASE_CANNOT_BE_RECEIVED' };
+    }
+
     purchase.status = 'Recibido';
     purchase.received_at = new Date().toISOString().slice(0, 10);
     await purchase.save({ transaction });

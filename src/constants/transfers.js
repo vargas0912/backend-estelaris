@@ -59,7 +59,8 @@ const TRANSFERS_VALIDATORS = Object.freeze({
   RECEIVED_ITEMS_NOT_EXISTS: 'Los artículos recibidos son requeridos',
   RECEIVED_ITEMS_INVALID: 'Los artículos recibidos deben ser un arreglo con al menos un elemento',
   RECEIVED_ITEM_ID_INVALID: 'El id del detalle debe ser un número entero',
-  RECEIVED_ITEM_QTY_INVALID: 'La cantidad recibida debe ser un número decimal no negativo'
+  RECEIVED_ITEM_QTY_INVALID: 'La cantidad recibida debe ser un número decimal no negativo',
+  RECEIVED_ITEMS_DUPLICATE_DETAIL: 'No se puede repetir la misma línea del traspaso en la recepción'
 });
 
 module.exports = { TRANSFERS_VALIDATORS };
