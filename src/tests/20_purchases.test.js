@@ -1,5 +1,10 @@
+// Permite esperar el recálculo de precios que la recepción lanza en segundo plano
+jest.mock('../services/productPricing', () =>
+  require('./helper/pricingEngine').trackPricing(jest.requireActual('../services/productPricing')));
+
 const request = require('supertest');
 const server = require('../../app');
+const { waitForPriceRecalculation } = require('../services/productPricing');
 
 const {
   purchaseCreate,
@@ -445,9 +450,8 @@ describe('[PURCHASES] Test api purchases /api/purchases/', () => {
       // purchaseForReceive was received in R2 (receivePurchaseId)
       // TEST-001: qty=10, unit_price=50, tax_rate=16 → cost=58.00, base=72.50, credit=78.30
       // TEST-002: qty=5, unit_price=30, tax_rate=16 → cost=34.80, base=43.50, credit=46.98
-      // Flush the event loop to let the fire-and-forget settle
-      await new Promise(resolve => setImmediate(resolve));
-      await new Promise(resolve => setImmediate(resolve));
+      // El recálculo corre sin await tras recibir: esperarlo en vez de confiar en el tiempo
+      await waitForPriceRecalculation();
 
       // Verify via HTTP API
       const res1 = await api
