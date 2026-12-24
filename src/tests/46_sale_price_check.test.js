@@ -1,5 +1,10 @@
+// Permite esperar el recálculo de precios que la recepción lanza en segundo plano
+jest.mock('../services/productPricing', () =>
+  require('./helper/pricingEngine').trackPricing(jest.requireActual('../services/productPricing')));
+
 const request = require('supertest');
 const server = require('../../app');
+const { waitForPriceRecalculation } = require('../services/productPricing');
 const {
   products, productStocks, priceLists, productPrices,
   campaigns, campaignProducts, campaignProductBranches, saleDetails
@@ -83,6 +88,9 @@ describe('[SALES] el servidor revisa el precio de cada línea', () => {
       .expect(200);
     purchaseId = purchase.body.purchase.id;
     await auth(api.patch(`/api/purchases/${purchaseId}/receive`)).expect(200);
+    // Recibir la compra recalcula los precios sin await; si ese recálculo termina
+    // después de los updates de abajo, los pisa y las ventas a 200 / 260 dan 409
+    await waitForPriceRecalculation();
 
     // Precios fijos para la prueba (recibir la compra los recalcula a partir del costo)
     await products.update({ base_price: 200, credit_price: 260 }, { where: { id: 'PRC-001' } });
