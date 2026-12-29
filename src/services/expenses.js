@@ -23,7 +23,10 @@ const includes = [
   { model: expense_types, as: 'expenseType', attributes: ['id', 'name'] }
 ];
 
-const getAllExpenses = async(page = 1, limit = 20, search = '', sortBy = 'id', sortOrder = 'DESC') => {
+/**
+ * Lista de gastos. branchIds limita a esas sucursales (null = sin límite, superadmin).
+ */
+const getAllExpenses = async(page = 1, limit = 20, search = '', sortBy = 'id', sortOrder = 'DESC', branchIds = null) => {
   const offset = (page - 1) * limit;
   // eslint-disable-next-line camelcase
   const expenseTypeInclude = {
@@ -40,6 +43,7 @@ const getAllExpenses = async(page = 1, limit = 20, search = '', sortBy = 'id', s
   const { count, rows } = await expenses.findAndCountAll({
     attributes,
     include,
+    ...(branchIds ? { where: { branch_id: branchIds } } : {}),
     order: buildOrder(sortBy, sortOrder),
     limit,
     offset,

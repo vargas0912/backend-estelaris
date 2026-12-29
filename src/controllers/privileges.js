@@ -8,7 +8,9 @@ const {
   getAllUserPrivileges,
   addNewUserPrivilege,
   deleteUserPrivilege,
-  copyPrivilegesFromTemplate
+  copyPrivilegesFromTemplate,
+  getMissingPrivileges,
+  getUserPrivilegeIds
 } = require('../services/user-privileges');
 
 const {
@@ -142,6 +144,15 @@ const addUserPrivilegeRecord = async(req, res) => {
       return;
     }
 
+    // Nadie puede dar un privilegio que no tiene (evita que un admin se dé todos)
+    if (performingUserRole !== 'superadmin') {
+      const missing = await getMissingPrivileges(req.user.id, [body.privilege_id]);
+      if (missing.length > 0) {
+        handleForbidden(res, 'FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+        return;
+      }
+    }
+
     // Proceder con la asignación
     const privilege = await addNewUserPrivilege(body);
 
@@ -175,11 +186,22 @@ const copyPrivilegesFromTemplateRecord = async(req, res) => {
 
     const performingUserRole = req.user.role;
     if (
-      templateUser.role === 'superadmin' &&
+      (templateUser.role === 'superadmin' || targetUser.role === 'superadmin') &&
       performingUserRole !== 'superadmin'
     ) {
       handleForbidden(res, 'FORBIDDEN_CANNOT_MODIFY_SUPERADMIN_PRIVILEGES');
       return;
+    }
+
+    // Copiar de otro usuario no puede dar privilegios que quien copia no tiene
+    if (performingUserRole !== 'superadmin') {
+      // eslint-disable-next-line camelcase
+      const templateIds = await getUserPrivilegeIds(template_user_id);
+      const missing = await getMissingPrivileges(req.user.id, templateIds);
+      if (missing.length > 0) {
+        handleForbidden(res, 'FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+        return;
+      }
     }
 
     // eslint-disable-next-line camelcase

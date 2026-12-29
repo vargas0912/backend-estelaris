@@ -13,8 +13,24 @@ const {
   deleteTemplate,
   applyTemplate,
   getSyncPreview,
-  syncTemplate
+  syncTemplate,
+  getTemplatePrivilegeIds
 } = require('../services/privilege-templates');
+const { getMissingPrivileges } = require('../services/user-privileges');
+
+/**
+ * Nadie puede dar con una plantilla privilegios que no tiene.
+ * El superadmin no tiene límite.
+ * @param {object} req Express request
+ * @param {number} templateId Plantilla
+ * @returns {Promise<boolean>} true si la plantilla trae privilegios que el usuario no tiene
+ */
+const grantsUnownedPrivileges = async(req, templateId) => {
+  if (req.user.role === ROLE.SUPERADMIN) return false;
+  const ids = await getTemplatePrivilegeIds(templateId);
+  const missing = await getMissingPrivileges(req.user.id, ids);
+  return missing.length > 0;
+};
 
 /**
  * Maps a service error (carrying `status`) or an unexpected error to an HTTP response.
@@ -126,6 +142,11 @@ const applyTemplateRecord = async(req, res) => {
       return;
     }
 
+    if (await grantsUnownedPrivileges(req, id)) {
+      handleForbidden(res, 'FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+      return;
+    }
+
     const result = await applyTemplate(id, targetUser, mode);
 
     res.send({ result });
@@ -161,6 +182,11 @@ const syncTemplateRecord = async(req, res) => {
   try {
     // eslint-disable-next-line camelcase
     const { id, user_ids } = matchedData(req);
+
+    if (await grantsUnownedPrivileges(req, id)) {
+      handleForbidden(res, 'FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+      return;
+    }
 
     const result = await syncTemplate(id, {
       // eslint-disable-next-line camelcase

@@ -1,5 +1,6 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { canAccessBranch } = require('../utils/branchAccess');
 
 const {
   getBranchesByUser,
@@ -48,6 +49,13 @@ const getRecord = async(req, res) => {
 const addRecord = async(req, res) => {
   try {
     const body = matchedData(req);
+
+    // Nadie puede asignar (ni asignarse) una sucursal a la que no tiene acceso
+    if (!(await canAccessBranch(req, body.branch_id))) {
+      handleForbidden(res, 'FORBIDDEN_CANNOT_ASSIGN_UNOWNED_BRANCH');
+      return;
+    }
+
     const result = await assignBranch(body);
 
     if (result?.error) {

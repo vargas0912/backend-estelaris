@@ -1,8 +1,23 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
+const { users, privileges: privilegesModel } = require('../models/index');
+const { ROLE } = require('../constants/roles');
+const { getMissingPrivileges } = require('../services/user-privileges');
+const { getTemplatePrivilegeIds } = require('../services/privilege-templates');
 
 const { getAllEmployees, getEmployee, getEmployeesByBranch, addNewEmployee, updateEmployee, deleteEmployee, grantEmployeeAccess, assignEmployeeAccess, revokeEmployeeAccess } = require('../services/employees');
+
+/**
+ * true si quien llama no es superadmin y los privilegios traen alguno que no tiene.
+ * @param {object} req Express request
+ * @param {number[]} privilegeIds Privilegios que recibiría el usuario
+ */
+const grantsUnownedPrivileges = async(req, privilegeIds) => {
+  if (req.user.role === ROLE.SUPERADMIN) return false;
+  const missing = await getMissingPrivileges(req.user.id, privilegeIds);
+  return missing.length > 0;
+};
 
 /**
  * Obtener lista de registros
@@ -102,12 +117,18 @@ const deleteRecord = async(req, res) => {
   }
 };
 
-const grantAccess = async (req, res) => {
+const grantAccess = async(req, res) => {
   try {
-    // eslint-disable-next-line camelcase
-    const { id, email, template_id } = matchedData(req);
-    // eslint-disable-next-line camelcase
-    const result = await grantEmployeeAccess(id, email, template_id, req.user.id);
+    const { id, email, template_id: templateId } = matchedData(req);
+
+    // La plantilla no puede dar privilegios que quien da el acceso no tiene
+    if (templateId !== undefined && templateId !== null &&
+      await grantsUnownedPrivileges(req, await getTemplatePrivilegeIds(templateId))) {
+      handleForbidden(res, 'FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+      return;
+    }
+
+    const result = await grantEmployeeAccess(id, email, templateId, req.user.id);
 
     if (result.error === 'EMPLOYEE_NOT_FOUND' || result.error === 'TEMPLATE_NOT_FOUND') {
       handleHttpError(res, result.error, 404);
@@ -128,6 +149,21 @@ const grantAccess = async (req, res) => {
 const assignAccess = async (req, res) => {
   try {
     const { id, user_id: userId, privileges } = matchedData(req);
+
+    if (req.user.role !== ROLE.SUPERADMIN) {
+      const target = await users.findByPk(userId, { attributes: ['id', 'role'] });
+      if (target && target.role === ROLE.SUPERADMIN) {
+        handleForbidden(res, 'FORBIDDEN_CANNOT_MODIFY_SUPERADMIN_PRIVILEGES');
+        return;
+      }
+
+      const rows = await privilegesModel.findAll({ where: { codename: privileges || [] }, attributes: ['id'], raw: true });
+      if (await grantsUnownedPrivileges(req, rows.map(r => r.id))) {
+        handleForbidden(res, 'FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+        return;
+      }
+    }
+
     const result = await assignEmployeeAccess(id, userId, privileges, req.user.id);
 
     if (result.error === 'EMPLOYEE_NOT_FOUND' || result.error === 'USER_NOT_FOUND') {

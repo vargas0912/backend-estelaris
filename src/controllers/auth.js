@@ -2,7 +2,7 @@ const { matchedData } = require('express-validator');
 const { compare } = require('../utils/handlePassword');
 const { tokenSign, JWT_EXPIRY_MS } = require('../utils/handleJwt');
 const { users, branches } = require('../models/index');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { registerUser, registerSuperAdmin } = require('../services/users');
 const { LOGIN, USER } = require('../constants/errors');
 const { ROLE } = require('../constants/roles');
@@ -33,9 +33,15 @@ const registerAdminCtrl = async(req, res) => {
  */
 const registerCtrl = async(req, res) => {
   try {
-    req = matchedData(req);
+    const body = matchedData(req);
 
-    const user = await registerUser(req);
+    // Solo un superadmin puede crear otro superadmin (la edición ya lo bloqueaba)
+    if (body.role === ROLE.SUPERADMIN && req.user.role !== ROLE.SUPERADMIN) {
+      handleForbidden(res, 'FORBIDDEN_CANNOT_CREATE_SUPERADMIN');
+      return;
+    }
+
+    const user = await registerUser(body);
 
     res.send({ user });
   } catch (error) {
