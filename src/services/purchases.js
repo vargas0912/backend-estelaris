@@ -396,14 +396,14 @@ const receivePurchase = async (id, userId) => {
 
     await updateFromPurchase(id, purchase.details, purchase.branch_id, userId, transaction);
 
+    // Póliza de la compra en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `recepción de la compra #${id}`, sp =>
+      accountingEngine.generateFromPurchase(id, { transaction: sp })
+    );
+
     await transaction.commit();
 
     const result = await getPurchase(id);
-
-    // Fire and forget — no bloquea, no lanza si falla
-    accountingEngine.generateFromPurchase(id).catch(err =>
-      console.error('[AccountingEngine] Error generando póliza:', err.message)
-    );
 
     // Fire and forget — actualiza precios de productos a partir de la compra recibida
     updatePricesFromPurchase(purchase.details).catch(err =>

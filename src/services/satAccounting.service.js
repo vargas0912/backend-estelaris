@@ -7,6 +7,7 @@ const {
   companyInfo,
   sequelize
 } = require('../models/index');
+const { postedVoucherWhere } = require('../utils/accountingPosted');
 
 // ─── Constantes SAT 1.3 ───────────────────────────────────────────────────────
 
@@ -128,7 +129,7 @@ const generateCatalog = async (periodId) => {
 
 /**
  * Genera el XML de Pólizas del Período (Anexo 24, versión 1.3).
- * Solo incluye pólizas en status='aplicada'.
+ * Incluye las pólizas que cuentan: aplicadas, y las canceladas junto con su reversa.
  * Guarda el XML y bloquea el período automáticamente.
  *
  * @param {number} periodId
@@ -149,7 +150,7 @@ const generateVouchers = async (periodId) => {
   const vouchers = await accountingVouchers.findAll({
     where: {
       period_id: periodId,
-      status: 'aplicada'
+      ...postedVoucherWhere()
     },
     include: [
       {

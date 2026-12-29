@@ -143,16 +143,13 @@ const createPayment = async (body, userId) => {
       { transaction }
     );
 
-    await transaction.commit();
-
-    const result = await getPayment(payment.id);
-
-    // Fire and forget — no bloquea, no lanza si falla
-    accountingEngine.generateFromPurchasePayment(payment.id).catch(err =>
-      console.error('[AccountingEngine] Error generando póliza:', err.message)
+    // Póliza del pago en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `pago #${payment.id} de la compra #${purchId}`, sp =>
+      accountingEngine.generateFromPurchasePayment(payment.id, { transaction: sp })
     );
 
-    return result;
+    await transaction.commit();
+    return getPayment(payment.id);
   } catch (error) {
     await transaction.rollback();
     throw error;
@@ -206,8 +203,12 @@ const deletePayment = async (id) => {
       { transaction }
     );
 
-    await transaction.commit();
+    // Revertir la póliza del pago en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `borrado del pago de compra #${id}`, sp =>
+      accountingEngine.reverseVouchersForReference('purch-payment', id, { transaction: sp })
+    );
 
+    await transaction.commit();
     return { deleted: true };
   } catch (error) {
     await transaction.rollback();

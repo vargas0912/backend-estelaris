@@ -1,12 +1,13 @@
 const { accountingVouchers, accountingVoucherLines, accountingAccounts, accountingPeriods, branches, sequelize } = require('../models/index');
 const { Op } = require('sequelize');
+const { postedVoucherWhere, postedVoucherSql } = require('../utils/accountingPosted');
 
 /**
- * Libro diario — lista de pólizas aplicadas con sus líneas
+ * Libro diario — pólizas que cuentan (aplicadas, y canceladas con su reversa) con sus líneas
  * @param {Object} filters - { period_id, branch_id, date_from, date_to }
  */
 const getJournal = async (filters) => {
-  const where = { status: 'aplicada' };
+  const where = { ...postedVoucherWhere() };
 
   if (filters.period_id) {
     where.period_id = filters.period_id;
@@ -101,7 +102,7 @@ const getLedger = async (filters) => {
             {
               model: accountingVouchers,
               as: 'voucher',
-              where: { status: 'aplicada', period_id: { [Op.in]: priorPeriodIds } },
+              where: { ...postedVoucherWhere(), period_id: { [Op.in]: priorPeriodIds } },
               attributes: []
             }
           ],
@@ -121,7 +122,7 @@ const getLedger = async (filters) => {
         {
           model: accountingVouchers,
           as: 'voucher',
-          where: { status: 'aplicada', date: { [Op.lt]: filters.date_from } },
+          where: { ...postedVoucherWhere(), date: { [Op.lt]: filters.date_from } },
           attributes: []
         }
       ],
@@ -135,7 +136,7 @@ const getLedger = async (filters) => {
   }
 
   // Construir el where para el voucher en los movimientos del período
-  const voucherWhere = { status: 'aplicada' };
+  const voucherWhere = { ...postedVoucherWhere() };
 
   if (filters.period_id) {
     voucherWhere.period_id = filters.period_id;
@@ -212,7 +213,7 @@ const getTrialBalance = async (filters) => {
       CASE WHEN aa.nature = 'deudora'   THEN GREATEST(SUM(avl.debit)  - SUM(avl.credit), 0) ELSE 0 END AS debit_balance,
       CASE WHEN aa.nature = 'acreedora' THEN GREATEST(SUM(avl.credit) - SUM(avl.debit),  0) ELSE 0 END AS credit_balance
     FROM accounting_voucher_lines avl
-    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND av.status = 'aplicada'
+    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND ${postedVoucherSql('av')}
     INNER JOIN accounting_accounts aa ON aa.id = avl.account_id
     WHERE av.period_id = :period_id
     GROUP BY aa.id, aa.code, aa.name, aa.type, aa.nature, aa.level
@@ -238,10 +239,26 @@ const getTrialBalance = async (filters) => {
 };
 
 /**
- * Balance general — activo, pasivo y capital en un período
+ * Balance general — saldos acumulados de activo, pasivo y capital a la fecha de corte
+ * (fin del período), no solo los movimientos del mes. El resultado acumulado de las
+ * cuentas de ingreso, costo y egreso se suma al capital, porque no hay póliza de cierre.
  * @param {Object} filters - { period_id }
  */
 const getBalanceSheet = async (filters) => {
+  const period = await accountingPeriods.findByPk(filters.period_id, { attributes: ['id', 'year', 'month'] });
+
+  if (!period) {
+    return {
+      period_id: filters.period_id,
+      activo: { accounts: [], total: 0 },
+      pasivo: { accounts: [], total: 0 },
+      capital: { accounts: [], total: 0 },
+      resultado_ejercicio: 0,
+      total_pasivo_capital: 0,
+      balanced: true
+    };
+  }
+
   const sql = `
     SELECT
       aa.id,
@@ -256,35 +273,52 @@ const getBalanceSheet = async (filters) => {
         ELSE                              SUM(avl.debit)  - SUM(avl.credit)
       END AS balance
     FROM accounting_voucher_lines avl
-    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND av.status = 'aplicada'
+    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND ${postedVoucherSql('av')}
+    INNER JOIN accounting_periods ap ON ap.id = av.period_id
     INNER JOIN accounting_accounts aa ON aa.id = avl.account_id
-    WHERE av.period_id = :period_id
+    WHERE (ap.year < :year OR (ap.year = :year AND ap.month <= :month))
       AND aa.type IN ('activo', 'pasivo', 'capital')
     GROUP BY aa.id, aa.code, aa.name, aa.type, aa.nature, aa.level, aa.parent_id
     ORDER BY aa.code ASC
   `;
 
-  const accounts = await sequelize.query(sql, {
-    replacements: { period_id: filters.period_id },
-    type: sequelize.QueryTypes.SELECT
-  });
+  const resultSql = `
+    SELECT COALESCE(SUM(avl.credit) - SUM(avl.debit), 0) AS resultado
+    FROM accounting_voucher_lines avl
+    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND ${postedVoucherSql('av')}
+    INNER JOIN accounting_periods ap ON ap.id = av.period_id
+    INNER JOIN accounting_accounts aa ON aa.id = avl.account_id
+    WHERE (ap.year < :year OR (ap.year = :year AND ap.month <= :month))
+      AND aa.type IN ('ingreso', 'costo', 'egreso')
+  `;
+
+  const replacements = { year: period.year, month: period.month };
+  const [accounts, resultRows] = await Promise.all([
+    sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT }),
+    sequelize.query(resultSql, { replacements, type: sequelize.QueryTypes.SELECT })
+  ]);
+
+  const toCents = (value) => Math.round(parseFloat(value || 0) * 100);
+  const sumCents = (rows) => rows.reduce((s, r) => s + toCents(r.balance), 0);
 
   const activo = accounts.filter(r => r.type === 'activo');
   const pasivo = accounts.filter(r => r.type === 'pasivo');
   const capital = accounts.filter(r => r.type === 'capital');
 
-  const totalActivo = activo.reduce((s, r) => s + parseFloat(r.balance || 0), 0);
-  const totalPasivo = pasivo.reduce((s, r) => s + parseFloat(r.balance || 0), 0);
-  const totalCapital = capital.reduce((s, r) => s + parseFloat(r.balance || 0), 0);
-  const balanced = Math.abs(totalActivo - (totalPasivo + totalCapital)) < 0.01;
+  const activoCents = sumCents(activo);
+  const pasivoCents = sumCents(pasivo);
+  const capitalCents = sumCents(capital);
+  const resultadoCents = toCents(resultRows[0]?.resultado);
+  const pasivoCapitalCents = pasivoCents + capitalCents + resultadoCents;
 
   return {
     period_id: filters.period_id,
-    activo: { accounts: activo, total: totalActivo },
-    pasivo: { accounts: pasivo, total: totalPasivo },
-    capital: { accounts: capital, total: totalCapital },
-    total_pasivo_capital: totalPasivo + totalCapital,
-    balanced
+    activo: { accounts: activo, total: activoCents / 100 },
+    pasivo: { accounts: pasivo, total: pasivoCents / 100 },
+    capital: { accounts: capital, total: capitalCents / 100 },
+    resultado_ejercicio: resultadoCents / 100,
+    total_pasivo_capital: pasivoCapitalCents / 100,
+    balanced: activoCents === pasivoCapitalCents
   };
 };
 
@@ -305,7 +339,7 @@ const getIncomeStatement = async (filters) => {
       aa.parent_id,
       SUM(avl.debit) - SUM(avl.credit) AS balance
     FROM accounting_voucher_lines avl
-    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND av.status = 'aplicada'
+    INNER JOIN accounting_vouchers av ON av.id = avl.voucher_id AND av.deleted_at IS NULL AND ${postedVoucherSql('av')}
     INNER JOIN accounting_accounts aa ON aa.id = avl.account_id
     WHERE av.period_id = :period_id
       ${branchClause}

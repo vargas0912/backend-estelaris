@@ -8,6 +8,7 @@ const {
   sequelize
 } = require('../models/index');
 const { Op } = require('sequelize');
+const { nextFolio, reverseVoucher } = require('./accountingEngine.service');
 
 // ─── Includes reutilizables ───────────────────────────────────────────────────
 
@@ -34,25 +35,6 @@ const voucherListInclude = [
 ];
 
 // ─── Auxiliares internos ─────────────────────────────────────────────────────
-
-/**
- * Genera el folio de la póliza dentro de una transacción activa.
- * Formato: POL-{year}-{month:02d}-{count+1:03d}  →  POL-2026-03-001
- */
-const generateFolio = async (periodId, t) => {
-  // Contar todas las pólizas del período, incluyendo eliminadas (paranoid: false)
-  const count = await accountingVouchers.count({
-    where: { period_id: periodId },
-    paranoid: false,
-    transaction: t
-  });
-
-  const period = await accountingPeriods.findByPk(periodId, { transaction: t });
-  const month = String(period.month).padStart(2, '0');
-  const seq = String(count + 1).padStart(3, '0');
-
-  return `POL-${period.year}-${month}-${seq}`;
-};
 
 /**
  * Obtiene una póliza completa con todas sus relaciones por ID.
@@ -139,7 +121,8 @@ const createVoucher = async (body, userId) => {
   const t = await sequelize.transaction();
 
   try {
-    const folio = await generateFolio(periodId, t);
+    // Folio con el período bloqueado: dos pólizas a la vez no repiten consecutivo
+    const folio = await nextFolio(periodId, t);
 
     const voucher = await accountingVouchers.create({
       folio,
@@ -272,9 +255,10 @@ const applyVoucher = async (id) => {
   if (!voucher.lines || voucher.lines.length < 2) return { error: 'MIN_TWO_LINES' };
 
   // Verificar cuadre contable
-  const totalDebit = voucher.lines.reduce((s, l) => s + parseFloat(l.debit), 0);
-  const totalCredit = voucher.lines.reduce((s, l) => s + parseFloat(l.credit), 0);
-  if (Math.abs(totalDebit - totalCredit) > 0.01) return { error: 'UNBALANCED_VOUCHER' };
+  // Al centavo: comparar en enteros evita que una diferencia de 0.01 pase por redondeo
+  const totalDebit = voucher.lines.reduce((s, l) => s + Math.round(parseFloat(l.debit) * 100), 0);
+  const totalCredit = voucher.lines.reduce((s, l) => s + Math.round(parseFloat(l.credit) * 100), 0);
+  if (totalDebit !== totalCredit) return { error: 'UNBALANCED_VOUCHER' };
 
   // Verificar que el período sigue abierto
   const period = await accountingPeriods.findByPk(voucher.period_id);
@@ -297,11 +281,11 @@ const applyVoucher = async (id) => {
  * Cancela una póliza.
  * - Borrador → se cancela directo.
  * - Aplicada → se cancela y se genera póliza inversa automáticamente (tipo ajuste).
+ *   Los reportes cuentan la original y la reversa, así el neto queda en cero.
+ *   Si el período de la póliza ya se cerró, la reversa va en el período abierto de hoy.
  */
 const cancelVoucher = async (id) => {
-  const voucher = await accountingVouchers.findByPk(id, {
-    include: [{ model: accountingVoucherLines, as: 'lines' }]
-  });
+  const voucher = await accountingVouchers.findByPk(id, { attributes: ['id', 'status'] });
 
   if (!voucher) return { error: 'NOT_FOUND' };
   if (voucher.status === 'cancelada') return { error: 'VOUCHER_ALREADY_CANCELLED' };
@@ -309,53 +293,17 @@ const cancelVoucher = async (id) => {
   const t = await sequelize.transaction();
 
   try {
-    if (voucher.status === 'borrador') {
-      // Cancelación simple: solo cambia el status
-      await voucher.update({ status: 'cancelada' }, { transaction: t });
-    } else {
-      // Póliza aplicada: cancelar y generar reversión
-      await voucher.update({ status: 'cancelada' }, { transaction: t });
-
-      // Generar folio para la póliza inversa
-      const reversalFolio = await generateFolio(voucher.period_id, t);
-
-      const reversalVoucher = await accountingVouchers.create({
-        folio: reversalFolio,
-        type: 'ajuste',
-        period_id: voucher.period_id,
-        branch_id: voucher.branch_id,
-        date: voucher.date,
-        description: `Reversión de ${voucher.folio}: ${voucher.description}`,
-        status: 'aplicada',
-        reference_type: voucher.reference_type,
-        reference_id: voucher.reference_id,
-        created_by_user_id: voucher.created_by_user_id,
-        applied_at: new Date()
-      }, { transaction: t });
-
-      // Líneas inversas: debit y credit intercambiados
-      const reversalLines = voucher.lines.map((l, i) => ({
-        voucher_id: reversalVoucher.id,
-        account_id: l.account_id,
-        debit: l.credit,
-        credit: l.debit,
-        description: l.description,
-        order: l.order !== undefined ? l.order : i,
-        created_at: new Date(),
-        updated_at: new Date()
-      }));
-
-      await accountingVoucherLines.bulkCreate(reversalLines, { transaction: t });
-    }
-
+    await reverseVoucher(id, t);
     await t.commit();
-
-    // Retorna la póliza original (ahora cancelada)
-    return getVoucher(id);
   } catch (error) {
     await t.rollback();
+    if (error.message === 'VOUCHER_ALREADY_CANCELLED') return { error: 'VOUCHER_ALREADY_CANCELLED' };
+    if (error.message === 'NO_OPEN_PERIOD_FOR_DATE') return { error: 'PERIOD_NOT_OPEN' };
     throw error;
   }
+
+  // Retorna la póliza original (ahora cancelada)
+  return getVoucher(id);
 };
 
 /**

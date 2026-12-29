@@ -273,12 +273,12 @@ const approvePeriod = async (id, userId) => {
     period.status = 'Pagado';
     await period.save({ transaction });
 
-    await transaction.commit();
-
-    // Fire-and-forget: generar póliza contable
-    accountingEngine.generateFromPayroll(period.id).catch(err =>
-      console.error('[AccountingEngine] Error generando póliza:', err.message)
+    // Póliza de la nómina en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `nómina #${period.id}`, sp =>
+      accountingEngine.generateFromPayroll(period.id, { transaction: sp })
     );
+
+    await transaction.commit();
 
     return getPeriod(period.id);
   } catch (error) {

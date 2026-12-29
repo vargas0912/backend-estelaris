@@ -97,7 +97,8 @@ router.get('/', [
  *     summary: Generar póliza automática desde documento origen
  *     description: |
  *       Genera una póliza contable aplicada automáticamente a partir de un documento origen.
- *       Tipos soportados: sale, purchase, expense, sale-payment, purch-payment.
+ *       Tipos soportados: sale, purchase, expense, sale-payment, purch-payment, payroll-period.
+ *       Si el documento ya tiene una póliza activa, la regresa sin crear otra.
  *       La póliza nace directamente en estado 'aplicada'.
  *       Requiere que exista un período contable abierto para la fecha del documento.
  *     security:
@@ -108,7 +109,7 @@ router.get('/', [
  *         required: true
  *         schema:
  *           type: string
- *           enum: [sale, purchase, expense, sale-payment, purch-payment]
+ *           enum: [sale, purchase, expense, sale-payment, purch-payment, payroll-period]
  *       - name: reference_id
  *         in: path
  *         required: true
