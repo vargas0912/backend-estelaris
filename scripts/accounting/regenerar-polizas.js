@@ -18,8 +18,8 @@
  *   regenerar  Póliza con el cálculo viejo: venta de contado sin Caja, póliza que no
  *              cuadra (compra con descuento) o liquidación sin el descuento. Se revierte
  *              y se genera de nuevo con el cálculo corregido.
- *   generar    Documento sin póliza (se perdió por folio repetido o porque el mes no
- *              tenía período abierto).
+ *   generar    Documento que nunca tuvo póliza (se perdió por folio repetido o porque el
+ *              mes no tenía período abierto). Si su póliza se canceló a mano, no la crea.
  *   revertir   Venta cancelada o eliminada, abono, pago o gasto borrado cuya póliza
  *              sigue activa.
  *
@@ -78,9 +78,11 @@ const query = (sql) => sequelize.query(sql, {
   type: QueryTypes.SELECT
 });
 
-const hasActiveVoucher = (refType, idColumn) => `EXISTS (
+// Cualquier póliza del documento, aunque esté cancelada: si alguien la canceló a mano con
+// el documento vivo, fue a propósito y el script no la vuelve a crear.
+const hasAnyVoucher = (refType, idColumn) => `EXISTS (
   SELECT 1 FROM accounting_vouchers v
-   WHERE v.reference_type = '${refType}' AND v.reference_id = ${idColumn} AND ${ACTIVE_VOUCHER})`;
+   WHERE v.reference_type = '${refType}' AND v.reference_id = ${idColumn} AND v.deleted_at IS NULL)`;
 
 // ─── Detección ────────────────────────────────────────────────────────────────
 
@@ -133,28 +135,28 @@ const findMissing = async () => {
   const sets = await Promise.all([
     query(`SELECT 'sale' AS ref_type, s.id AS ref_id, s.sales_date AS doc_date, 'venta sin póliza' AS reason
              FROM ${table('sales')} s
-            WHERE ${alive('sales', 's')} AND s.status <> 'Cancelado' AND NOT ${hasActiveVoucher('sale', 's.id')}
+            WHERE ${alive('sales', 's')} AND s.status <> 'Cancelado' AND NOT ${hasAnyVoucher('sale', 's.id')}
             ${dateFilter('s.sales_date')}`),
     query(`SELECT 'sale-payment' AS ref_type, p.id AS ref_id, p.payment_date AS doc_date, 'cobro sin póliza' AS reason
              FROM ${table('salePayments')} p
-            WHERE ${alive('salePayments', 'p')} AND NOT ${hasActiveVoucher('sale-payment', 'p.id')}
+            WHERE ${alive('salePayments', 'p')} AND NOT ${hasAnyVoucher('sale-payment', 'p.id')}
             ${dateFilter('p.payment_date')}`),
     query(`SELECT 'purchase' AS ref_type, c.id AS ref_id, c.purch_date AS doc_date, 'compra recibida sin póliza' AS reason
              FROM ${table('purchases')} c
             WHERE ${alive('purchases', 'c')} AND c.status <> 'Cancelado' AND c.received_at IS NOT NULL
-              AND NOT ${hasActiveVoucher('purchase', 'c.id')}
+              AND NOT ${hasAnyVoucher('purchase', 'c.id')}
             ${dateFilter('c.purch_date')}`),
     query(`SELECT 'purch-payment' AS ref_type, p.id AS ref_id, p.payment_date AS doc_date, 'pago de compra sin póliza' AS reason
              FROM ${table('purchasePayments')} p
-            WHERE ${alive('purchasePayments', 'p')} AND NOT ${hasActiveVoucher('purch-payment', 'p.id')}
+            WHERE ${alive('purchasePayments', 'p')} AND NOT ${hasAnyVoucher('purch-payment', 'p.id')}
             ${dateFilter('p.payment_date')}`),
     query(`SELECT 'expense' AS ref_type, e.id AS ref_id, e.trans_date AS doc_date, 'gasto sin póliza' AS reason
              FROM ${table('expenses')} e
-            WHERE ${alive('expenses', 'e')} AND NOT ${hasActiveVoucher('expense', 'e.id')}
+            WHERE ${alive('expenses', 'e')} AND NOT ${hasAnyVoucher('expense', 'e.id')}
             ${dateFilter('e.trans_date')}`),
     query(`SELECT 'payroll-period' AS ref_type, n.id AS ref_id, n.payment_date AS doc_date, 'nómina pagada sin póliza' AS reason
              FROM ${table('payrollPeriods')} n
-            WHERE ${alive('payrollPeriods', 'n')} AND n.status = 'Pagado' AND NOT ${hasActiveVoucher('payroll-period', 'n.id')}
+            WHERE ${alive('payrollPeriods', 'n')} AND n.status = 'Pagado' AND NOT ${hasAnyVoucher('payroll-period', 'n.id')}
             ${dateFilter('n.payment_date')}`)
   ]);
   return sets.flat();

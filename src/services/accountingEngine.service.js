@@ -113,7 +113,9 @@ const findAccount = async (code, t) => {
  * Siguiente folio del período, con el período bloqueado (SELECT ... FOR UPDATE) hasta que
  * termine la transacción. Dos cajeros a la vez esperan su turno en lugar de chocar con el
  * índice único (period_id, folio). Toma el consecutivo más alto, incluidas las borradas,
- * porque el índice único también las cuenta.
+ * porque el índice único también las cuenta. La consulta del máximo también es de bloqueo
+ * (FOR UPDATE): una lectura normal usaría la foto de la transacción, tomada antes de que
+ * el otro cajero hiciera commit, y repetiría su folio.
  * Formato: POL-{year}-{month:02d}-{seq:03d}
  */
 const nextFolio = async (periodId, t) => {
@@ -127,7 +129,8 @@ const nextFolio = async (periodId, t) => {
   const rows = await sequelize.query(
     `SELECT MAX(CAST(SUBSTRING(folio, :start) AS UNSIGNED)) AS max_seq
        FROM accounting_vouchers
-      WHERE period_id = :periodId AND folio LIKE :pattern`,
+      WHERE period_id = :periodId AND folio LIKE :pattern
+        FOR UPDATE`,
     {
       replacements: { start: prefix.length + 1, periodId, pattern: `${prefix}%` },
       type: QueryTypes.SELECT,
