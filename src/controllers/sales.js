@@ -1,6 +1,8 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
+const { canAccessBranch } = require('../utils/branchAccess');
+const { sales: salesModel } = require('../models/index');
 
 const {
   getAllSales,
@@ -15,6 +17,16 @@ const {
   settleSale,
   getSettledSales
 } = require('../services/sales');
+
+/**
+ * true si la venta existe y es de una sucursal a la que el usuario no tiene acceso.
+ * Si no existe regresa false para que el servicio responda 404 como siempre.
+ */
+const saleOutOfScope = async (req, id) => {
+  const sale = await salesModel.findByPk(id, { attributes: ['id', 'branch_id'] });
+  if (!sale) return false;
+  return !(await canAccessBranch(req, sale.branch_id));
+};
 
 const getRecords = async (req, res) => {
   try {
@@ -64,6 +76,12 @@ const getRecordsByBranch = async (req, res) => {
     const { page, limit } = getPaginationParams(data);
     const search = data.search ?? '';
     const salesType = data.sales_type ?? null;
+
+    if (!(await canAccessBranch(req, data.branch_id))) {
+      handleForbidden(res, 'BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const { sales, total } = await getSalesByBranch(data.branch_id, page, limit, search, data.sortBy, data.sortOrder, salesType);
     res.send(buildPaginationResponse('sales', sales, total, page, limit));
   } catch (error) {
@@ -88,6 +106,12 @@ const addRecord = async (req, res) => {
     const data = matchedData(req);
     const userId = req.user.id;
 
+    // La venta descuenta inventario de la sucursal del cuerpo: debe ser una del usuario
+    if (!(await canAccessBranch(req, data.branch_id))) {
+      handleForbidden(res, 'BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const sale = await createSale(data, userId);
 
     if (sale && sale.error) {
@@ -106,6 +130,12 @@ const addRecord = async (req, res) => {
 const updateRecord = async (req, res) => {
   try {
     const data = matchedData(req);
+
+    if (await saleOutOfScope(req, data.id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const sale = await updateSale(data.id, data);
 
     if (sale && sale.error) {
@@ -128,6 +158,12 @@ const cancelRecord = async (req, res) => {
   try {
     const { id } = matchedData(req);
     const userId = req.user.id;
+
+    if (await saleOutOfScope(req, id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const result = await cancelSale(id, userId);
 
     if (result && result.error === 'NOT_FOUND') {
@@ -150,6 +186,12 @@ const deleteRecord = async (req, res) => {
   try {
     const { id } = matchedData(req);
     const userId = req.user.id;
+
+    if (await saleOutOfScope(req, id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const result = await deleteSale(id, userId);
 
     if (result && result.error === 'NOT_FOUND') {

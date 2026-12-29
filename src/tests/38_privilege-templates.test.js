@@ -267,7 +267,18 @@ describe('[PRIVILEGE-TEMPLATES] Test api //api/privilege-templates', () => {
       expect(response.body.error).toMatch(/superadmin/i);
     });
 
+    test('admin no puede aplicar una plantilla con privilegios que no tiene. Expect 403', async() => {
+      const response = await api.post(`/api/privilege-templates/${template2Id}/apply`)
+        .auth(adminWithPriv.token, { type: 'bearer' })
+        .send({ user_id: plainUser.id, mode: 'merge' });
+
+      expect(response.status).toBe(403);
+      expect(response.body.code).toBe('FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+    });
+
     test('admin con privilegio apply puede aplicar a un usuario. Expect 200', async() => {
+      // Solo puede dar los privilegios que él mismo tiene
+      await grant(adminWithPriv.id, p[4]);
       await api.post(`/api/privilege-templates/${template2Id}/apply`)
         .auth(adminWithPriv.token, { type: 'bearer' })
         .send({ user_id: plainUser.id, mode: 'merge' })

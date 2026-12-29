@@ -111,11 +111,15 @@ const getPurchase = async (id) => {
   return result;
 };
 
-const getPurchasesBySupplier = async (supplierId, page = 1, limit = 20) => {
+/**
+ * Compras de un proveedor. branchIds limita a esas sucursales (null = sin límite).
+ */
+const getPurchasesBySupplier = async (supplierId, page = 1, limit = 20, branchIds = null) => {
   const offset = (page - 1) * limit;
+  const where = branchIds ? { supplier_id: supplierId, branch_id: branchIds } : { supplier_id: supplierId };
   const { count, rows } = await purchases.findAndCountAll({
     attributes: purchaseAttributes,
-    where: { supplier_id: supplierId },
+    where,
     include: purchaseIncludes,
     order: [['purch_date', 'DESC']],
     limit,

@@ -1,6 +1,7 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
+const { getAllowedBranchIds, canAccessBranch } = require('../utils/branchAccess');
 
 const {
   getAllPayments,
@@ -10,10 +11,23 @@ const {
   deletePayment
 } = require('../services/salePayments');
 
+/**
+ * Un abono se puede ver o borrar desde la sucursal donde se cobró o desde la
+ * sucursal de la venta. Cualquier otra sucursal queda fuera.
+ * @param {object} req Express request
+ * @param {object} payment Abono con su venta (sale.branch_id)
+ */
+const paymentInScope = async (req, payment) => {
+  if (await canAccessBranch(req, payment.branch_id)) return true;
+  const saleBranchId = payment.sale ? payment.sale.branch_id : null;
+  return saleBranchId ? canAccessBranch(req, saleBranchId) : false;
+};
+
 const getRecords = async (req, res) => {
   try {
     const { page, limit } = getPaginationParams(matchedData(req));
-    const { payments, total } = await getAllPayments(page, limit);
+    const branchIds = await getAllowedBranchIds(req);
+    const { payments, total } = await getAllPayments(page, limit, branchIds);
     res.send(buildPaginationResponse('payments', payments, total, page, limit));
   } catch (error) {
     handleServerError(res, 'ERROR_GET_RECORDS', error);
@@ -38,6 +52,11 @@ const getRecord = async (req, res) => {
 
     if (!payment) {
       handleHttpError(res, `PAYMENT ${id} NOT EXISTS`, 404);
+      return;
+    }
+
+    if (!(await paymentInScope(req, payment))) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
       return;
     }
 
@@ -79,6 +98,13 @@ const addRecord = async (req, res) => {
 const deleteRecord = async (req, res) => {
   try {
     const { id } = matchedData(req);
+
+    const payment = await getPayment(id);
+    if (payment && !(await paymentInScope(req, payment))) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const result = await deletePayment(id);
 
     if (result && result.error === 'NOT_FOUND') {

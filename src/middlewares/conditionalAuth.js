@@ -16,10 +16,13 @@ const authMiddleware = require('./session');
 const conditionalAuthForSuperAdmin = async(req, res, next) => {
   try {
     // Verificar si ya existe al menos un superadmin en la base de datos
+    // paranoid: false cuenta también a los superadmins borrados, para que el alta
+    // pública no se reabra si se borra el último superadmin
     const superadminCount = await users.count({
       where: {
         role: 'superadmin'
-      }
+      },
+      paranoid: false
     });
 
     // Si existe al menos un superadmin, requiere autenticación

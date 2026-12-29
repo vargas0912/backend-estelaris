@@ -1,15 +1,27 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
+const { getAllowedBranchIds, canAccessBranch } = require('../utils/branchAccess');
+const { expenses: expensesModel } = require('../models/index');
 
 const { getAllExpenses, getExpensesByBranch, getExpense, addExpense, updateExpense, deleteExpense } = require('../services/expenses');
+
+/**
+ * true si el gasto existe y es de una sucursal a la que el usuario no tiene acceso.
+ */
+const expenseOutOfScope = async(req, id) => {
+  const expense = await expensesModel.findByPk(id, { attributes: ['id', 'branch_id'] });
+  if (!expense) return false;
+  return !(await canAccessBranch(req, expense.branch_id));
+};
 
 const getRecords = async(req, res) => {
   try {
     const data = matchedData(req);
     const { page, limit } = getPaginationParams(data);
     const search = data.search ?? '';
-    const { expenses, total } = await getAllExpenses(page, limit, search, data.sortBy, data.sortOrder);
+    const branchIds = await getAllowedBranchIds(req);
+    const { expenses, total } = await getAllExpenses(page, limit, search, data.sortBy, data.sortOrder, branchIds);
     res.send(buildPaginationResponse('expenses', expenses, total, page, limit));
   } catch (error) {
     handleServerError(res, 'ERROR_GET_RECORDS', error);
@@ -32,6 +44,11 @@ const getRecord = async(req, res) => {
       return;
     }
 
+    if (!(await canAccessBranch(req, expense.branch_id))) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     res.send({ expense });
   } catch (error) {
     handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
@@ -43,6 +60,12 @@ const getRecordsByBranch = async(req, res) => {
     const data = matchedData(req);
     const { page, limit } = getPaginationParams(data);
     const search = data.search ?? '';
+
+    if (!(await canAccessBranch(req, data.branch_id))) {
+      handleForbidden(res, 'BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     // eslint-disable-next-line camelcase
     const { expenses, total } = await getExpensesByBranch(data.branch_id, page, limit, search, data.sortBy, data.sortOrder);
     res.send(buildPaginationResponse('expenses', expenses, total, page, limit));
@@ -74,6 +97,11 @@ const updateRecord = async(req, res) => {
   try {
     const body = matchedData(req);
 
+    if (await expenseOutOfScope(req, body.id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const expense = await updateExpense(body.id, body);
 
     res.send({ expense });
@@ -85,6 +113,11 @@ const updateRecord = async(req, res) => {
 const deleteRecord = async(req, res) => {
   try {
     const { id } = matchedData(req);
+
+    if (await expenseOutOfScope(req, id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
 
     const result = await deleteExpense(id);
     res.send({ result });

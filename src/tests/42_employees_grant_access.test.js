@@ -7,6 +7,7 @@ const api = request(server.app);
 let token = '';
 let superId = null;
 let adminToken = '';
+let adminId = null;
 let templateId = null;
 let templatePrivilegeIds = [];
 const createdEmployees = [];
@@ -44,7 +45,7 @@ describe('[EMPLOYEES] Grant access //api/employees/:id/grant-access', () => {
     const adm = await authed(api.post('/api/auth/register')).send({
       name: 'Grant Admin', email: 'grant.admin@test.com', role: 'admin', password: 'Test1234'
     }).expect(200);
-    const adminId = adm.body.user.user.id;
+    adminId = adm.body.user.user.id;
     const grantPriv = await privileges.findOne({ where: { codename: 'grant_employee_access' }, raw: true });
     await authed(api.post('/api/privileges/user')).send({ user_id: adminId, privilege_id: grantPriv.id }).expect(200);
     const adminLogin = await api.post('/api/auth/login')
@@ -131,7 +132,18 @@ describe('[EMPLOYEES] Grant access //api/employees/:id/grant-access', () => {
       .send({ email: 'grant.invalid@test.com', template_id: 'abc' }).expect(400);
   });
 
+  test('9a. Admin cannot grant access with a template holding privileges they lack: 403', async() => {
+    const empId = await newEmployee('admin-noprivs');
+    const res = await authed(api.post(`/api/employees/${empId}/grant-access`), adminToken)
+      .send({ email: 'grant.byadmin.denied@test.com', template_id: templateId }).expect(403);
+    expect(res.body.code).toBe('FORBIDDEN_CANNOT_GRANT_UNOWNED_PRIVILEGES');
+  });
+
   test('9. Admin with grant_employee_access privilege can grant access', async() => {
+    // El admin solo puede dar con la plantilla los privilegios que él mismo tiene
+    for (const privilegeId of templatePrivilegeIds) {
+      await authed(api.post('/api/privileges/user')).send({ user_id: adminId, privilege_id: privilegeId }).expect(200);
+    }
     const empId = await newEmployee('admin');
     await authed(api.post(`/api/employees/${empId}/grant-access`), adminToken)
       .send({ email: 'grant.byadmin@test.com', template_id: templateId }).expect(201);
