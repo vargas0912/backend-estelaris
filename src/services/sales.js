@@ -781,6 +781,31 @@ const settleSale = async (id, body, userId, branchId) => {
   }
 };
 
+/**
+ * Busca por folio ventas a crédito con saldo pendiente, de todas las sucursales.
+ * Es la búsqueda de la pantalla de Cobros: un cliente puede comprar en una
+ * sucursal y abonar en otra, y el abono guarda la sucursal donde se cobra.
+ * @param {string} search Texto del folio
+ * @param {number} limit Máximo de resultados
+ */
+const searchCollectibleSales = async (search, limit = 20) => {
+  const rows = await sales.findAll({
+    attributes: saleAttributes,
+    where: {
+      ticket: { [Op.like]: `%${search}%` },
+      sales_type: 'Credito',
+      status: 'Pendiente'
+    },
+    include: [
+      { model: customers, as: 'customer', attributes: customerAttributes },
+      { model: branches, as: 'branch', attributes: branchAttributes }
+    ],
+    order: [['id', 'DESC']],
+    limit
+  });
+  return rows;
+};
+
 const getSettledSales = async (page = 1, limit = 20, search = '') => {
   const offset = (page - 1) * limit;
   const where = { settlement_discount: { [Op.not]: null } };
@@ -799,6 +824,7 @@ const getSettledSales = async (page = 1, limit = 20, search = '') => {
 
 module.exports = {
   getAllSales,
+  searchCollectibleSales,
   getSale,
   getSalesByCustomer,
   getSalesByBranch,

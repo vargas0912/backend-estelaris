@@ -238,6 +238,22 @@ describe('[CONTROL DE ACCESO] Roles, privilegios y sucursales', () => {
       await asAdmin(api.get(`/api/sales/${saleId}`)).expect(200);
     });
 
+    test('10b. Cobros encuentra por folio una venta a crédito de otra sucursal. Expect 200', async() => {
+      const sale = await asSuper(api.get(`/api/sales/${saleId}`)).expect(200);
+      const response = await asAdmin(api.get('/api/sales/collectible'))
+        .query({ search: sale.body.sale.ticket })
+        .expect(200);
+
+      const found = response.body.sales.find(s => s.id === saleId);
+      expect(found).toBeDefined();
+      expect(found.branch_id).toBe(OTHER_BRANCH);
+      expect(response.body.sales.every(s => s.sales_type === 'Credito' && s.status === 'Pendiente')).toBe(true);
+    });
+
+    test('10c. Cobros sin texto de búsqueda. Expect 400', async() => {
+      await asAdmin(api.get('/api/sales/collectible')).expect(400);
+    });
+
     test('11. Listar ventas de otra sucursal por la URL. Expect 403', async() => {
       expectBranchDenied(await asAdmin(api.get(`/api/sales/branch/${OTHER_BRANCH}`)));
     });
