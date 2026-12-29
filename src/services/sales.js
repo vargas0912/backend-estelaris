@@ -6,7 +6,6 @@ const {
 const { sequelize } = require('../models/index');
 const { Op, literal } = require('sequelize');
 const accountingEngine = require('./accountingEngine.service');
-const { cancelVoucher } = require('./accountingVouchers');
 const { TICKET_CONFIG, SORT_WHITELIST } = require('../constants/sales');
 const {
   getActiveConfig,
@@ -490,22 +489,18 @@ const createSale = async (body, userId) => {
       }, { transaction });
     }
 
-    await transaction.commit();
-    const result = await getSale(sale.id);
-
-    // Fire and forget — secuencial para evitar colisión de folios
-    const anticipoPaymentId = anticipoPayment?.id || null;
-    accountingEngine.generateFromSale(sale.id)
-      .then(() => {
-        if (anticipoPaymentId) {
-          return accountingEngine.generateFromSalePayment(anticipoPaymentId);
-        }
-      })
-      .catch(err =>
-        console.error('[AccountingEngine] Error generando póliza:', err.message)
+    // Pólizas dentro de la misma transacción: se guardan junto con la venta
+    await accountingEngine.postInTransaction(transaction, `venta #${sale.id}`, sp =>
+      accountingEngine.generateFromSale(sale.id, { transaction: sp })
+    );
+    if (anticipoPayment) {
+      await accountingEngine.postInTransaction(transaction, `anticipo #${anticipoPayment.id} de la venta #${sale.id}`, sp =>
+        accountingEngine.generateFromSalePayment(anticipoPayment.id, { transaction: sp })
       );
+    }
 
-    return result;
+    await transaction.commit();
+    return getSale(sale.id);
   } catch (error) {
     await transaction.rollback();
     throw error;
@@ -621,6 +616,11 @@ const cancelSale = async (id, userId) => {
     sale.modified_by = userId;
     await sale.save({ transaction });
 
+    // Revertir la póliza de la venta en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `cancelación de la venta #${id}`, sp =>
+      accountingEngine.reverseVouchersForReference('sale', id, { transaction: sp })
+    );
+
     await transaction.commit();
     return getSale(id);
   } catch (error) {
@@ -695,18 +695,17 @@ const deleteSale = async (id, userId) => {
       await voidEarnPoints(sale.customer_id, id, userId, transaction);
     }
 
+    // Revertir la póliza de la venta en la misma transacción
+    if (voucher) {
+      await accountingEngine.postInTransaction(transaction, `eliminación de la venta #${id}`, sp =>
+        accountingEngine.reverseVouchersForReference('sale', id, { transaction: sp })
+      );
+    }
+
     await sale.update({ modified_by: userId }, { transaction });
     await sale.destroy({ transaction });
 
     await transaction.commit();
-
-    if (voucher) {
-      cancelVoucher(voucher.id)
-        .catch(err =>
-          console.error(`[AccountingEngine] Error revirtiendo póliza de venta #${id}:`, err.message)
-        );
-    }
-
     return { deleted: true };
   } catch (error) {
     await transaction.rollback();
@@ -769,13 +768,12 @@ const settleSale = async (id, body, userId, branchId) => {
       { transaction }
     );
 
-    await transaction.commit();
-
-    // Fire and forget
-    accountingEngine.generateFromSalePayment(payment.id).catch(err =>
-      console.error('[AccountingEngine] Error generando póliza de liquidación:', err.message)
+    // Póliza del cobro (con el descuento por liquidación) en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `liquidación #${payment.id} de la venta #${id}`, sp =>
+      accountingEngine.generateFromSalePayment(payment.id, { transaction: sp })
     );
 
+    await transaction.commit();
     return await getSale(id);
   } catch (error) {
     await transaction.rollback();

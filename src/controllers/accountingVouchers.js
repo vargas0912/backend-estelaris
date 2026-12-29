@@ -17,7 +17,8 @@ const {
   generateFromPurchase,
   generateFromExpense,
   generateFromSalePayment,
-  generateFromPurchasePayment
+  generateFromPurchasePayment,
+  generateFromPayroll
 } = require('../services/accountingEngine.service');
 
 // Mapeo de códigos de error del servicio → HTTP status codes
@@ -163,6 +164,7 @@ const generate = async (req, res) => {
       case 'expense': result = await generateFromExpense(id); break;
       case 'sale-payment': result = await generateFromSalePayment(id); break;
       case 'purch-payment': result = await generateFromPurchasePayment(id); break;
+      case 'payroll-period': result = await generateFromPayroll(id); break;
       default:
         handleHttpError(res, 'INVALID_REFERENCE_TYPE', 400);
         return;
@@ -170,7 +172,7 @@ const generate = async (req, res) => {
 
     res.send({ voucher: result });
   } catch (error) {
-    const knownErrors = ['NO_OPEN_PERIOD_FOR_DATE', 'PURCHASE_NOT_RECEIVED'];
+    const knownErrors = ['NO_OPEN_PERIOD_FOR_DATE', 'PURCHASE_NOT_RECEIVED', 'UNBALANCED_VOUCHER', 'ACCOUNT_NOT_ALLOWS_MOVEMENTS'];
     if (knownErrors.some(e => error.message?.startsWith(e))) {
       handleHttpError(res, error.message, 422);
     } else if (error.message?.startsWith('ACCOUNT_NOT_FOUND')) {
