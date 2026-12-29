@@ -15,7 +15,8 @@ const {
   cancelSale,
   deleteSale,
   settleSale,
-  getSettledSales
+  getSettledSales,
+  searchCollectibleSales
 } = require('../services/sales');
 
 /**
@@ -234,6 +235,16 @@ const settleRecord = async (req, res) => {
   }
 };
 
+const getCollectibleRecords = async (req, res) => {
+  try {
+    const { search } = matchedData(req);
+    const sales = await searchCollectibleSales(search);
+    res.send({ sales });
+  } catch (error) {
+    handleServerError(res, 'ERROR_SEARCH_COLLECTIBLE_SALES', error);
+  }
+};
+
 const getSettlementRecords = async (req, res) => {
   try {
     const data = matchedData(req);
@@ -257,5 +268,6 @@ module.exports = {
   cancelRecord,
   deleteRecord,
   settleRecord,
-  getSettlementRecords
+  getSettlementRecords,
+  getCollectibleRecords
 };

@@ -8,7 +8,8 @@ const {
   validateGetByBranch,
   valiAddRecord,
   valiUpdateRecord,
-  valiSettleRecord
+  valiSettleRecord,
+  validateSearchCollectible
 } = require('../validators/sales');
 
 const authMidleware = require('../middlewares/session');
@@ -26,7 +27,8 @@ const {
   cancelRecord,
   deleteRecord,
   settleRecord,
-  getSettlementRecords
+  getSettlementRecords,
+  getCollectibleRecords
 } = require('../controllers/sales');
 
 const { getActiveRecords: getActivePriceListRecords } = require('../controllers/priceLists');
@@ -332,6 +334,51 @@ router.get('/settlements', [
   validateGetAll,
   checkRol([ROLE.USER, ROLE.ADMIN], SALE.VIEW_SETTLEMENTS)
 ], getSettlementRecords);
+
+/**
+ * @openapi
+ * /sales/collectible:
+ *    get:
+ *      tags:
+ *        - sales
+ *      summary: Buscar ventas a crédito por cobrar en todas las sucursales
+ *      description: Búsqueda por folio para la pantalla de Cobros. Regresa hasta 20 ventas a crédito con estado Pendiente de cualquier sucursal, porque un cliente puede comprar en una sucursal y abonar en otra.
+ *      security:
+ *        - bearerAuth: []
+ *      parameters:
+ *        - in: query
+ *          name: search
+ *          required: true
+ *          schema:
+ *            type: string
+ *          description: Texto del folio
+ *      responses:
+ *        '200':
+ *          description: Ventas encontradas
+ *          content:
+ *            application/json:
+ *              schema:
+ *                type: object
+ *                properties:
+ *                  sales:
+ *                    type: array
+ *                    items:
+ *                      $ref: '#/components/schemas/sales'
+ *        '400':
+ *          description: Falta search
+ *        '403':
+ *          description: Sin privilegio view_sales
+ *          content:
+ *            application/json:
+ *              schema:
+ *                $ref: '#/components/schemas/ForbiddenError'
+ */
+router.get('/collectible', [
+  readLimiter,
+  authMidleware,
+  validateSearchCollectible,
+  checkRol([ROLE.USER, ROLE.ADMIN], SALE.VIEW_ALL)
+], getCollectibleRecords);
 
 /**
  * @openapi
