@@ -20,7 +20,9 @@ jest.mock('../../models/index', () => ({
 
 jest.mock('../../services/accountingEngine.service', () => ({
   generateFromSale: jest.fn().mockResolvedValue(null),
-  generateFromSalePayment: jest.fn().mockResolvedValue(null)
+  generateFromSalePayment: jest.fn().mockResolvedValue(null),
+  reverseVouchersForReference: jest.fn().mockResolvedValue(0),
+  postInTransaction: jest.fn((t, label, fn) => fn(t))
 }));
 
 jest.mock('../../services/loyaltyPoints', () => ({

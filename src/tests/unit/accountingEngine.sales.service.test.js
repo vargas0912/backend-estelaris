@@ -15,7 +15,7 @@ jest.mock('../../models/index', () => ({
   accountingVoucherLines: { bulkCreate: jest.fn() },
   accountingPeriods: {
     findOne: jest.fn().mockResolvedValue({ id: 1 }),
-    findByPk: jest.fn().mockResolvedValue({ id: 1, year: 2026, month: 12 })
+    findByPk: jest.fn().mockResolvedValue({ id: 1, year: 2026, month: 12, status: 'abierto' })
   },
   accountingAccounts: {
     findOne: jest.fn(({ where }) =>
@@ -24,7 +24,8 @@ jest.mock('../../models/index', () => ({
   sales: { findByPk: jest.fn() },
   pointTransactions: { findOne: jest.fn() },
   sequelize: {
-    transaction: jest.fn().mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() })
+    transaction: jest.fn().mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() }),
+    query: jest.fn().mockResolvedValue([{ max_seq: 0 }])
   }
 }));
 
@@ -78,6 +79,35 @@ describe('Accounting Engine - sale voucher (unit)', () => {
     expect(amountOf(lines, 411, 'credit')).toBeCloseTo(862.07, 2);
     expect(amountOf(lines, 412, 'debit')).toBeCloseTo(100, 2);
     expect(totalOf(lines, 'debit')).toBeCloseTo(totalOf(lines, 'credit'), 2);
+  });
+
+  test('cash sale: Caja receives the money and Clientes nets to zero', async () => {
+    const lines = await generateLines({
+      sales_type: 'Contado', subtotal: '1160.00', discount_amount: '0.00', tax_amount: '160.00', sales_total: '1160.00'
+    });
+
+    expect(amountOf(lines, 111, 'debit')).toBeCloseTo(1160, 2);
+    expect(amountOf(lines, 113, 'debit') - amountOf(lines, 113, 'credit')).toBeCloseTo(0, 2);
+    expect(totalOf(lines, 'debit')).toBeCloseTo(totalOf(lines, 'credit'), 2);
+  });
+
+  test('cash sale with anticipo: Caja only gets what was not paid as anticipo', async () => {
+    const lines = await generateLines({
+      sales_type: 'Contado', subtotal: '1000.00', discount_amount: '0.00', tax_amount: '137.93', sales_total: '1000.00', anticipo_amount: '300.00'
+    });
+
+    expect(amountOf(lines, 111, 'debit')).toBeCloseTo(700, 2);
+    // Los 300 del anticipo los abona la póliza del cobro del anticipo
+    expect(amountOf(lines, 113, 'debit') - amountOf(lines, 113, 'credit')).toBeCloseTo(300, 2);
+  });
+
+  test('credit sale: no Caja line, the full total stays in Clientes', async () => {
+    const lines = await generateLines({
+      sales_type: 'Credito', subtotal: '1000.00', discount_amount: '0.00', tax_amount: '137.93', sales_total: '1000.00'
+    });
+
+    expect(amountOf(lines, 111, 'debit')).toBe(0);
+    expect(amountOf(lines, 113, 'debit')).toBeCloseTo(1000, 2);
   });
 
   test('sale saved with tax added on top: voucher keeps balancing', async () => {

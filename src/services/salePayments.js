@@ -184,15 +184,13 @@ const createPayment = async (body, userId, branchId) => {
       await applyPaymentToInstallments(saleId, amount, paymentDate, transaction);
     }
 
-    await transaction.commit();
-    const result = await getPayment(payment.id);
-
-    // Fire and forget — no bloquea, no lanza si falla
-    accountingEngine.generateFromSalePayment(payment.id).catch(err =>
-      console.error('[AccountingEngine] Error generando póliza:', err.message)
+    // Póliza del cobro en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `abono #${payment.id} de la venta #${saleId}`, sp =>
+      accountingEngine.generateFromSalePayment(payment.id, { transaction: sp })
     );
 
-    return result;
+    await transaction.commit();
+    return getPayment(payment.id);
   } catch (error) {
     await transaction.rollback();
     throw error;
@@ -242,6 +240,11 @@ const deletePayment = async (id) => {
     if (saleForUpdate.sales_type === 'Credito') {
       await revertPaymentFromInstallments(payment.sale_id, restoredAmount, transaction);
     }
+
+    // Revertir la póliza del cobro en la misma transacción
+    await accountingEngine.postInTransaction(transaction, `borrado del abono #${id}`, sp =>
+      accountingEngine.reverseVouchersForReference('sale-payment', id, { transaction: sp })
+    );
 
     await transaction.commit();
     return { deleted: true };
