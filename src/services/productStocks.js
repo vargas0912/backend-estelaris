@@ -260,6 +260,47 @@ const updateFromPurchase = async (purchaseId, details, branchId, userId, transac
   }
 };
 
+/**
+ * Saca del inventario lo que entró con una compra que se cancela. Cada lote de la compra
+ * debe tener todavía toda la cantidad recibida en su sucursal: si parte ya se vendió o se
+ * traspasó, no se toca nada y regresa { error: 'PURCHASE_STOCK_ALREADY_USED' } (la
+ * transacción del llamador se revierte).
+ */
+const revertFromPurchase = async (purchaseId, details, branchId, userId, transaction) => {
+  const grouped = {};
+  for (const detail of details) {
+    grouped[detail.product_id] = (grouped[detail.product_id] || 0) + parseFloat(detail.qty);
+  }
+
+  for (const [productId, qty] of Object.entries(grouped)) {
+    const stock = await productStocks.findOne({
+      where: { bar_code: `${productId}-${purchaseId}`, branch_id: branchId },
+      transaction,
+      lock: transaction.LOCK.UPDATE
+    });
+
+    if (!stock || parseFloat(stock.quantity) < qty) {
+      return { error: 'PURCHASE_STOCK_ALREADY_USED' };
+    }
+
+    stock.quantity = parseFloat((parseFloat(stock.quantity) - qty).toFixed(3));
+    stock.last_count_date = new Date();
+    await stock.save({ transaction });
+
+    await stockMovements.create({
+      product_id: productId,
+      branch_id: branchId,
+      reference_type: 'reversal',
+      reference_id: purchaseId,
+      qty_change: -qty,
+      notes: `Cancelación de compra #${purchaseId}`,
+      created_by: userId || null
+    }, { transaction });
+  }
+
+  return { ok: true };
+};
+
 // Un movimiento con purch_id opera sobre su lote (bar_code); sin purch_id, fallback a product+branch
 const buildLotWhere = (productId, purchId, branchId) => (
   purchId
@@ -394,6 +435,7 @@ module.exports = {
   updateProductStock,
   deleteProductStock,
   updateFromPurchase,
+  revertFromPurchase,
   updateFromTransfer,
   revertFromTransfer,
   buildLotWhere

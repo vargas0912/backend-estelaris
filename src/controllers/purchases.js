@@ -119,7 +119,7 @@ const updateRecord = async (req, res) => {
       return;
     }
 
-    const purchase = await updatePurchase(data.id, data);
+    const purchase = await updatePurchase(data.id, data, req.user?.id);
 
     if (purchase && purchase.error) {
       handleHttpError(res, purchase.error, 400);
@@ -146,7 +146,7 @@ const cancelRecord = async (req, res) => {
       return;
     }
 
-    const result = await cancelPurchase(id);
+    const result = await cancelPurchase(id, req.user?.id);
 
     if (result && result.error === 'NOT_FOUND') {
       handleHttpError(res, `PURCHASE ${id} NOT EXISTS`, 404);

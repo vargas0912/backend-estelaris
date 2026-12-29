@@ -1,7 +1,7 @@
-const { purchases, purchaseDetails, suppliers, branches, users, products } = require('../models/index');
+const { purchases, purchaseDetails, purchasePayments, suppliers, branches, users, products } = require('../models/index');
 const { sequelize } = require('../models/index');
 const { Op } = require('sequelize');
-const { updateFromPurchase } = require('./productStocks');
+const { updateFromPurchase, revertFromPurchase } = require('./productStocks');
 const accountingEngine = require('./accountingEngine.service');
 const { updatePricesFromPurchase } = require('./productPricing');
 const { SORT_WHITELIST } = require('../constants/purchases');
@@ -258,7 +258,7 @@ const createPurchase = async (body, userId) => {
   }
 };
 
-const updatePurchase = async (id, body) => {
+const updatePurchase = async (id, body, userId = null) => {
   const transaction = await sequelize.transaction();
 
   try {
@@ -273,6 +273,15 @@ const updatePurchase = async (id, body) => {
     if (error) {
       await transaction.rollback();
       return { error };
+    }
+
+    // Cancelar por aquí hace lo mismo que PUT /:id/cancel: inventario, pagos y póliza
+    if (body.status === 'Cancelado') {
+      const cancelled = await cancelLockedPurchase(data, userId, transaction);
+      if (cancelled.error) {
+        await transaction.rollback();
+        return { error: cancelled.error };
+      }
     }
 
     applyPurchaseUpdate(data, body);
@@ -313,7 +322,40 @@ const applyPurchaseUpdate = (data, body) => {
   data.invoice_number = invoiceNumber !== undefined ? invoiceNumber : data.invoice_number;
 };
 
-const cancelPurchase = async (id) => {
+/**
+ * Cancela una compra ya bloqueada dentro de `transaction`. Si la mercancía ya entró,
+ * sale del inventario y la póliza de la compra se revierte. No se puede cancelar con
+ * pagos registrados (se borran primero, y cada uno revierte su póliza) ni si parte de
+ * lo recibido ya se vendió o se traspasó.
+ */
+const cancelLockedPurchase = async (data, userId, transaction) => {
+  if (data.status === 'Cancelado') return { error: 'PURCHASE_ALREADY_CANCELLED' };
+
+  const paymentsCount = await purchasePayments.count({ where: { purch_id: data.id }, transaction });
+  if (paymentsCount > 0) return { error: 'PURCHASE_HAS_ACTIVE_PAYMENTS' };
+
+  if (data.received_at) {
+    const details = await purchaseDetails.findAll({
+      where: { purch_id: data.id },
+      attributes: ['product_id', 'qty'],
+      transaction
+    });
+    const reverted = await revertFromPurchase(data.id, details, data.branch_id, userId, transaction);
+    if (reverted.error) return reverted;
+  }
+
+  data.status = 'Cancelado';
+  await data.save({ transaction });
+
+  // Revertir la póliza de la compra en la misma transacción
+  await accountingEngine.postInTransaction(transaction, `cancelación de la compra #${data.id}`, sp =>
+    accountingEngine.reverseVouchersForReference('purchase', data.id, { transaction: sp })
+  );
+
+  return { ok: true };
+};
+
+const cancelPurchase = async (id, userId = null) => {
   const transaction = await sequelize.transaction();
 
   try {
@@ -324,15 +366,14 @@ const cancelPurchase = async (id) => {
       return { error: 'NOT_FOUND' };
     }
 
-    if (data.status === 'Cancelado') {
+    const cancelled = await cancelLockedPurchase(data, userId, transaction);
+    if (cancelled.error) {
       await transaction.rollback();
-      return { error: 'PURCHASE_ALREADY_CANCELLED' };
+      return { error: cancelled.error };
     }
 
-    data.status = 'Cancelado';
-    const result = await data.save({ transaction });
     await transaction.commit();
-    return result;
+    return data;
   } catch (error) {
     await transaction.rollback();
     throw error;
