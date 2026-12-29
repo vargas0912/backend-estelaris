@@ -500,6 +500,11 @@ router.get('/:id', [
  *                  type: string
  *                  enum: [Contado, Credito]
  *                  default: Contado
+ *                payment_method:
+ *                  type: string
+ *                  enum: [Efectivo, Transferencia, Vale despensa, Tarjeta]
+ *                  nullable: true
+ *                  description: Solo contado. La póliza carga Caja con efectivo o sin método, y Bancos con los demás. En crédito se ignora.
  *                payment_periods:
  *                  type: string
  *                  enum: [Semanal, Quincenal, Mensual]

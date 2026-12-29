@@ -87,6 +87,7 @@ const SALES_VALIDATORS = Object.freeze({
   ANTICIPO_AMOUNT_INVALID: 'El anticipo debe ser un número decimal mayor o igual a 0',
   ANTICIPO_EXCEEDS_TOTAL: 'El anticipo no puede ser mayor al total de la venta',
   ANTICIPO_PAYMENT_METHOD_REQUIRED: 'El método de pago del anticipo es requerido cuando el anticipo es mayor a 0',
+  PAYMENT_METHOD_INVALID: "El método de pago de la venta debe ser: 'Efectivo', 'Transferencia', 'Vale despensa' o 'Tarjeta'",
   ANTICIPO_PAYMENT_METHOD_INVALID: "El método de pago del anticipo debe ser: 'Efectivo', 'Transferencia', 'Vale despensa' o 'Tarjeta'",
 
   // settlement (liquidación anticipada)

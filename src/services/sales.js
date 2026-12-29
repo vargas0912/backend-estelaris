@@ -31,7 +31,7 @@ const generateTicket = (branchId, branchTicketPrefix, salesDate, saleId) => {
 
 const saleAttributes = [
   'id', 'branch_id', 'customer_id', 'customer_address_id', 'employee_id',
-  'user_id', 'price_list_id', 'sales_date', 'sales_type', 'payment_periods',
+  'user_id', 'price_list_id', 'sales_date', 'sales_type', 'payment_method', 'payment_periods',
   'total_days_term', 'ticket', 'invoice', 'subtotal', 'discount_amount', 'anticipo_amount',
   'points_redeemed', 'points_discount', 'points_earned',
   'tax_amount', 'sales_total', 'due_payment', 'due_date', 'settlement_discount', 'status', 'delivery_status', 'notes',
@@ -181,6 +181,7 @@ const createSale = async (body, userId) => {
     price_list_id: priceListId,
     sales_date: salesDate,
     sales_type: salesType = 'Contado',
+    payment_method: paymentMethod,
     payment_periods: paymentPeriods,
     total_days_term: totalDaysTerm,
     invoice,
@@ -365,6 +366,8 @@ const createSale = async (body, userId) => {
       price_list_id: (salesType === 'Credito' ? null : priceListId) || null,
       sales_date: salesDate,
       sales_type: salesType,
+      // Solo contado: en crédito cada abono guarda su método. Sin método, la póliza va a Caja.
+      payment_method: salesType === 'Contado' ? (paymentMethod || null) : null,
       payment_periods: salesType === 'Credito' ? paymentPeriods : null,
       total_days_term: salesType === 'Credito' ? totalDaysTerm : null,
       invoice: invoice || null,

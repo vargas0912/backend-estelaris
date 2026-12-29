@@ -15,8 +15,10 @@ jest.mock('../../models/index', () => {
       destroy: jest.fn()
     },
     purchaseDetails: {
-      bulkCreate: jest.fn()
+      bulkCreate: jest.fn(),
+      findAll: jest.fn()
     },
+    purchasePayments: { count: jest.fn() },
     suppliers: { findAll: jest.fn(), findByPk: jest.fn() },
     branches: { findAll: jest.fn() },
     users: { findAll: jest.fn() },
@@ -28,7 +30,20 @@ jest.mock('../../models/index', () => {
   };
 });
 
-const { purchases, purchaseDetails, suppliers, products, sequelize } = require('../../models/index');
+jest.mock('../../services/accountingEngine.service', () => ({
+  postInTransaction: jest.fn((t, label, fn) => fn(t)),
+  reverseVouchersForReference: jest.fn().mockResolvedValue(1),
+  generateFromPurchase: jest.fn()
+}));
+
+jest.mock('../../services/productStocks', () => ({
+  updateFromPurchase: jest.fn(),
+  revertFromPurchase: jest.fn().mockResolvedValue({ ok: true })
+}));
+
+const { purchases, purchaseDetails, purchasePayments, suppliers, products, sequelize } = require('../../models/index');
+const accountingEngine = require('../../services/accountingEngine.service');
+const { revertFromPurchase } = require('../../services/productStocks');
 const {
   getAllPurchases,
   getPurchase,
@@ -311,11 +326,52 @@ describe('Purchases Service - Unit Tests', () => {
         save: jest.fn().mockResolvedValue({ ...mockPurchase, status: 'Cancelado' })
       };
       purchases.findByPk.mockResolvedValue(mockData);
+      purchasePayments.count.mockResolvedValue(0);
 
       await cancelPurchase(1);
 
       expect(mockData.status).toBe('Cancelado');
       expect(mockData.save).toHaveBeenCalled();
+      expect(revertFromPurchase).not.toHaveBeenCalled();
+      expect(accountingEngine.reverseVouchersForReference)
+        .toHaveBeenCalledWith('purchase', 1, expect.any(Object));
+    });
+
+    test('debe rechazar la cancelación si la compra tiene pagos', async () => {
+      const mockData = { ...mockPurchase, status: 'Recibido', received_at: '2026-02-25', save: jest.fn() };
+      purchases.findByPk.mockResolvedValue(mockData);
+      purchasePayments.count.mockResolvedValue(1);
+
+      const result = await cancelPurchase(1);
+
+      expect(result).toEqual({ error: 'PURCHASE_HAS_ACTIVE_PAYMENTS' });
+      expect(mockData.save).not.toHaveBeenCalled();
+    });
+
+    test('debe sacar la mercancía del inventario si ya se recibió', async () => {
+      const mockData = { ...mockPurchase, status: 'Recibido', received_at: '2026-02-25', save: jest.fn() };
+      purchases.findByPk.mockResolvedValue(mockData);
+      purchasePayments.count.mockResolvedValue(0);
+      purchaseDetails.findAll.mockResolvedValue([{ product_id: 1, qty: 5 }]);
+      revertFromPurchase.mockResolvedValueOnce({ ok: true });
+
+      await cancelPurchase(1, 7);
+
+      expect(revertFromPurchase).toHaveBeenCalledWith(1, [{ product_id: 1, qty: 5 }], 1, 7, expect.anything());
+      expect(mockData.status).toBe('Cancelado');
+    });
+
+    test('debe rechazar la cancelación si la mercancía ya se usó', async () => {
+      const mockData = { ...mockPurchase, status: 'Recibido', received_at: '2026-02-25', save: jest.fn() };
+      purchases.findByPk.mockResolvedValue(mockData);
+      purchasePayments.count.mockResolvedValue(0);
+      purchaseDetails.findAll.mockResolvedValue([{ product_id: 1, qty: 5 }]);
+      revertFromPurchase.mockResolvedValueOnce({ error: 'PURCHASE_STOCK_ALREADY_USED' });
+
+      const result = await cancelPurchase(1);
+
+      expect(result).toEqual({ error: 'PURCHASE_STOCK_ALREADY_USED' });
+      expect(mockData.save).not.toHaveBeenCalled();
     });
   });
 

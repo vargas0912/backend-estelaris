@@ -111,6 +111,10 @@ const valiAddRecord = [
   check('sales_type')
     .optional()
     .isIn(['Contado', 'Credito']).withMessage(SALES_VALIDATORS.SALES_TYPE_INVALID).bail(),
+  // Venta de contado: con qué se cobró. La póliza carga Caja (efectivo) o Bancos.
+  check('payment_method')
+    .optional({ nullable: true })
+    .isIn(['Efectivo', 'Transferencia', 'Vale despensa', 'Tarjeta']).withMessage(SALES_VALIDATORS.PAYMENT_METHOD_INVALID),
   check('payment_periods')
     .optional({ nullable: true })
     .isIn(['Semanal', 'Quincenal', 'Mensual']).withMessage(SALES_VALIDATORS.PAYMENT_PERIODS_INVALID).bail(),

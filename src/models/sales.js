@@ -131,6 +131,12 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.TEXT,
       allowNull: true
     },
+    // Solo ventas de contado: decide si la póliza carga Caja o Bancos
+    payment_method: {
+      type: DataTypes.ENUM('Efectivo', 'Transferencia', 'Vale despensa', 'Tarjeta'),
+      allowNull: true,
+      defaultValue: null
+    },
     settlement_discount: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: true,
