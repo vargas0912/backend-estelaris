@@ -10,7 +10,7 @@ const paymentAttributes = [
 const userAttributes = ['id', 'name', 'email'];
 
 const saleAttributes = [
-  'id', 'customer_id', 'sales_date', 'status', 'sales_total',
+  'id', 'customer_id', 'branch_id', 'sales_date', 'status', 'sales_total',
   'due_payment', 'sales_type', 'settlement_discount'
 ];
 
@@ -22,10 +22,16 @@ const paymentIncludes = [
   { model: branches, as: 'branch', attributes: branchAttributes }
 ];
 
-const getAllPayments = async (page = 1, limit = 20) => {
+/**
+ * Lista de abonos. branchIds limita a los abonos cobrados en esas sucursales
+ * (null = sin límite, para superadmin).
+ */
+const getAllPayments = async (page = 1, limit = 20, branchIds = null) => {
   const offset = (page - 1) * limit;
+  const where = branchIds ? { branch_id: branchIds } : {};
   const { count, rows } = await salePayments.findAndCountAll({
     attributes: paymentAttributes,
+    where,
     include: paymentIncludes,
     order: [['payment_date', 'DESC']],
     limit,

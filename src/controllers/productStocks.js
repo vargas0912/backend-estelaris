@@ -1,6 +1,7 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
+const { canAccessBranch } = require('../utils/branchAccess');
 
 const {
   getAllProductStocks,
@@ -79,6 +80,12 @@ const getRecordsByBranch = async (req, res) => {
     const { page, limit } = getPaginationParams(data);
     const search = data.search ?? '';
     const inStock = data.in_stock ?? null;
+
+    if (!(await canAccessBranch(req, data.branch_id))) {
+      handleForbidden(res, 'BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const { stocks, total } = await getStocksByBranch(data.branch_id, page, limit, search, data.sortBy, data.sortOrder, inStock);
     res.send(buildPaginationResponse('stocks', stocks, total, page, limit));
   } catch (error) {

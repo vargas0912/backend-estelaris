@@ -1,6 +1,8 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
+const { getAllowedBranchIds, canAccessBranch } = require('../utils/branchAccess');
+const { purchases: purchasesModel } = require('../models/index');
 
 const {
   getAllPurchases,
@@ -13,6 +15,15 @@ const {
   deletePurchase,
   receivePurchase
 } = require('../services/purchases');
+
+/**
+ * true si la compra existe y es de una sucursal a la que el usuario no tiene acceso.
+ */
+const purchaseOutOfScope = async (req, id) => {
+  const purchase = await purchasesModel.findByPk(id, { attributes: ['id', 'branch_id'] });
+  if (!purchase) return false;
+  return !(await canAccessBranch(req, purchase.branch_id));
+};
 
 const getRecords = async (req, res) => {
   try {
@@ -34,6 +45,11 @@ const getRecord = async (req, res) => {
       return;
     }
 
+    if (!(await canAccessBranch(req, purchase.branch_id))) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     res.send({ purchase });
   } catch (error) {
     handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
@@ -44,7 +60,8 @@ const getRecordsBySupplier = async (req, res) => {
   try {
     const data = matchedData(req);
     const { page, limit } = getPaginationParams(data);
-    const { purchases, total } = await getPurchasesBySupplier(data.supplier_id, page, limit);
+    const branchIds = await getAllowedBranchIds(req);
+    const { purchases, total } = await getPurchasesBySupplier(data.supplier_id, page, limit, branchIds);
     res.send(buildPaginationResponse('purchases', purchases, total, page, limit));
   } catch (error) {
     handleHttpError(res, `ERROR_GET_RECORDS_BY_SUPPLIER -> ${error}`, 400);
@@ -56,6 +73,12 @@ const getRecordsByBranch = async (req, res) => {
     const data = matchedData(req);
     const { page, limit } = getPaginationParams(data);
     const search = data.search ?? '';
+
+    if (!(await canAccessBranch(req, data.branch_id))) {
+      handleForbidden(res, 'BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const { purchases, total } = await getPurchasesByBranch(data.branch_id, page, limit, search, data.sortBy, data.sortOrder);
     res.send(buildPaginationResponse('purchases', purchases, total, page, limit));
   } catch (error) {
@@ -67,6 +90,12 @@ const addRecord = async (req, res) => {
   try {
     const data = matchedData(req);
     const userId = req.user.id;
+
+    // La compra entra al inventario de la sucursal del cuerpo: debe ser una del usuario
+    if (!(await canAccessBranch(req, data.branch_id))) {
+      handleForbidden(res, 'BRANCH_ACCESS_DENIED');
+      return;
+    }
 
     const purchase = await createPurchase(data, userId);
 
@@ -84,6 +113,12 @@ const addRecord = async (req, res) => {
 const updateRecord = async (req, res) => {
   try {
     const data = matchedData(req);
+
+    if (await purchaseOutOfScope(req, data.id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const purchase = await updatePurchase(data.id, data);
 
     if (purchase && purchase.error) {
@@ -105,6 +140,12 @@ const updateRecord = async (req, res) => {
 const cancelRecord = async (req, res) => {
   try {
     const { id } = matchedData(req);
+
+    if (await purchaseOutOfScope(req, id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const result = await cancelPurchase(id);
 
     if (result && result.error === 'NOT_FOUND') {
@@ -126,6 +167,12 @@ const cancelRecord = async (req, res) => {
 const deleteRecord = async (req, res) => {
   try {
     const { id } = matchedData(req);
+
+    if (await purchaseOutOfScope(req, id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const result = await deletePurchase(id);
 
     if (result && result.error === 'NOT_FOUND') {
@@ -148,6 +195,12 @@ const receiveRecord = async (req, res) => {
   try {
     const { id } = matchedData(req);
     const userId = req.user.id;
+
+    if (await purchaseOutOfScope(req, id)) {
+      handleForbidden(res, 'RECORD_BRANCH_ACCESS_DENIED');
+      return;
+    }
+
     const result = await receivePurchase(id, userId);
 
     if (result && result.error === 'NOT_FOUND') {

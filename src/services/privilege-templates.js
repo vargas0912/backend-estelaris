@@ -368,5 +368,6 @@ module.exports = {
   deleteTemplate,
   applyTemplate,
   getSyncPreview,
-  syncTemplate
+  syncTemplate,
+  getTemplatePrivilegeIds
 };

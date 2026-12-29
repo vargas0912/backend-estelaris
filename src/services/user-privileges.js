@@ -39,6 +39,43 @@ const getOneUserPrivilege = async(userId, codeName) => {
   return datePrivileges > 0;
 };
 
+/**
+ * Regresa los privilegios de la lista que el usuario NO tiene.
+ * Sirve para la regla de no dar privilegios que uno no tiene.
+ * @param {number} userId Usuario que quiere asignar
+ * @param {number[]} privilegeIds Privilegios a asignar
+ * @returns {Promise<number[]>} ids que le faltan al usuario
+ */
+const getMissingPrivileges = async(userId, privilegeIds) => {
+  const wanted = [...new Set((privilegeIds || []).map(Number))];
+  if (wanted.length === 0) return [];
+
+  const owned = await userprivileges.findAll({
+    attributes: ['privilege_id'],
+    where: { user_id: userId, privilege_id: wanted },
+    raw: true
+  });
+  const ownedIds = owned.map(r => Number(r.privilege_id));
+
+  return wanted.filter(id => !ownedIds.includes(id));
+};
+
+/**
+ * Ids de los privilegios vigentes de un usuario (sin los privilegios borrados).
+ * @param {number} userId Usuario
+ * @returns {Promise<number[]>}
+ */
+const getUserPrivilegeIds = async(userId) => {
+  const rows = await userprivileges.findAll({
+    attributes: ['privilege_id'],
+    where: { user_id: userId },
+    include: [{ model: privileges, as: 'privileges', attributes: [], required: true }],
+    raw: true
+  });
+
+  return rows.map(r => Number(r.privilege_id));
+};
+
 const addNewUserPrivilege = async(body) => {
   const privilege = await userprivileges.create(body);
 
@@ -99,5 +136,7 @@ module.exports = {
   getAllUserPrivileges,
   addNewUserPrivilege,
   deleteUserPrivilege,
-  copyPrivilegesFromTemplate
+  copyPrivilegesFromTemplate,
+  getMissingPrivileges,
+  getUserPrivilegeIds
 };

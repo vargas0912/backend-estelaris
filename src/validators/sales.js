@@ -40,6 +40,15 @@ const validateGetAll = [
   (req, res, next) => validateResults(req, res, next)
 ];
 
+// Búsqueda de ventas a crédito por cobrar, de todas las sucursales (pantalla de Cobros)
+const validateSearchCollectible = [
+  check('search')
+    .exists().withMessage('search is required').bail()
+    .isString().trim()
+    .isLength({ min: 1, max: 50 }).withMessage('search must be between 1 and 50 characters'),
+  (req, res, next) => validateResults(req, res, next)
+];
+
 const validateGetRecord = [
   check('id')
     .exists().withMessage(SALES_VALIDATORS.ID_NOT_EXISTS).bail()
@@ -191,5 +200,6 @@ module.exports = {
   validateGetByBranch,
   valiAddRecord,
   valiUpdateRecord,
-  valiSettleRecord
+  valiSettleRecord,
+  validateSearchCollectible
 };
