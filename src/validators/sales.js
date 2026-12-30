@@ -1,6 +1,6 @@
 const { check } = require('express-validator');
 const validateResults = require('../utils/handleValidator');
-const { SALES_VALIDATORS, SORT_WHITELIST } = require('../constants/sales');
+const { SALES_VALIDATORS, SORT_WHITELIST, SALE_TAX_RATE } = require('../constants/sales');
 const { paginationChecks, sortChecks } = require('./shared');
 
 const valiSettleRecord = [
@@ -151,9 +151,11 @@ const valiAddRecord = [
     .optional()
     .isDecimal({ decimal_digits: '0,2', force_decimal: false }).withMessage(SALES_VALIDATORS.ITEM_DISCOUNT_INVALID).bail()
     .custom(val => parseFloat(val) >= 0 && parseFloat(val) <= 100).withMessage(SALES_VALIDATORS.ITEM_DISCOUNT_INVALID),
+  // El IVA de la venta lo fija el servidor; solo se acepta la tasa del sistema
   check('items.*.tax_rate')
     .optional()
-    .isDecimal({ decimal_digits: '0,2', force_decimal: false }).withMessage(SALES_VALIDATORS.ITEM_TAX_RATE_INVALID),
+    .isDecimal({ decimal_digits: '0,2', force_decimal: false }).withMessage(SALES_VALIDATORS.ITEM_TAX_RATE_INVALID).bail()
+    .custom(val => parseFloat(val) === SALE_TAX_RATE).withMessage(SALES_VALIDATORS.ITEM_TAX_RATE_INVALID),
   check('items.*.notes')
     .optional({ nullable: true })
     .isString().withMessage(SALES_VALIDATORS.ITEM_NOTES_INVALID).bail(),

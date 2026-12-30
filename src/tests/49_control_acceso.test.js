@@ -56,7 +56,7 @@ const ADMIN_PRIVILEGES = [
   'apply_privilege_template',
   'create_user_branch',
   'assign_employee_access',
-  'view_sales', 'create_sale', 'update_sale', 'cancel_sale', 'delete_sale',
+  'view_sales', 'create_sale', 'update_sale', 'cancel_sale', 'delete_sale', 'set_custom_sale_date',
   'view_sale_payments', 'delete_sale_payment',
   'view_expenses', 'view_expenses_by_branch', 'update_expense', 'delete_expense', 'set_custom_expense_date',
   'view_purchases', 'create_purchase', 'update_purchase', 'cancel_purchase', 'delete_purchase', 'receive_purchase',

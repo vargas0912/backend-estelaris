@@ -78,9 +78,9 @@ const saleContadoForPoints = (cId, aId, purchId) => ({
   sales_date: '2026-03-31',
   sales_type: 'Contado',
   items: [
-    { bar_code: `TEST-001-${purchId}`, qty: 5, unit_price: 100.00, discount: 0, tax_rate: 0 }
+    { bar_code: `TEST-001-${purchId}`, qty: 5, unit_price: 100.00, discount: 0 }
   ]
-  // subtotal=500, tax=0, total=500 → points = floor(500 * 0.1) = 50
+  // subtotal=500, total=500 → points = floor(500 * 0.1) = 50
 });
 
 const saleContadoForRedeem = (cId, aId, purchId, pointsToRedeem) => ({
@@ -92,7 +92,7 @@ const saleContadoForRedeem = (cId, aId, purchId, pointsToRedeem) => ({
   sales_type: 'Contado',
   points_redeemed: pointsToRedeem,
   items: [
-    { bar_code: `TEST-001-${purchId}`, qty: 10, unit_price: 100.00, discount: 0, tax_rate: 0 }
+    { bar_code: `TEST-001-${purchId}`, qty: 10, unit_price: 100.00, discount: 0 }
   ]
   // subtotal=1000, total=1000
   // redeeming 20 pts → discount = 20 * 0.10 = $2
@@ -423,7 +423,7 @@ describe('[LOYALTY POINTS] Test api loyalty /api/loyaltyPoints/', () => {
         sales_date: '2026-03-31',
         sales_type: 'Contado',
         points_redeemed: 600, // 600 * $0.10 = $60 > 50% de $100 ($50)
-        items: [{ bar_code: `TEST-001-${purchaseId}`, qty: 1, unit_price: 100.00, discount: 0, tax_rate: 0 }]
+        items: [{ bar_code: `TEST-001-${purchaseId}`, qty: 1, unit_price: 100.00, discount: 0 }]
       };
       await api
         .post('/api/sales')

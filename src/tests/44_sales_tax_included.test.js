@@ -99,12 +99,13 @@ describe('[SALES] precios con IVA incluido: pólizas y límites', () => {
     const { sale } = response.body;
     expect(Number(sale.subtotal)).toBe(178.80);
     expect(Number(sale.sales_total)).toBe(178.73);
-    expect(Number(sale.tax_amount)).toBe(24.66);
+    // El IVA de las líneas (24.66) baja en proporción al descuento global: 24.66 × 178.73 / 178.80
+    expect(Number(sale.tax_amount)).toBe(24.65);
 
     const lines = await voucherLines(sale.id);
     expect(sumCents(lines, 'debit', '113')).toBe(17873);
-    expect(sumCents(lines, 'credit', '411')).toBe(15414);
-    expect(sumCents(lines, 'credit', '212')).toBe(2466);
+    expect(sumCents(lines, 'credit', '411')).toBe(15415);
+    expect(sumCents(lines, 'credit', '212')).toBe(2465);
     // La cuenta 412 también recibe el costo de puntos si hay lealtad activa
     const discountLines = lines.filter(l => l.description === 'Descuentos sobre Ventas');
     expect(sumCents(discountLines, 'debit')).toBe(7);

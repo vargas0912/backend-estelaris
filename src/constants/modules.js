@@ -327,7 +327,9 @@ const SALE = Object.freeze({
   SETTLE: 'settle_sale',
   NAME_SETTLE: 'Liquidar venta (pronto pago)',
   VIEW_SETTLEMENTS: 'view_sale_settlements',
-  NAME_VIEW_SETTLEMENTS: 'Ver liquidaciones anticipadas'
+  NAME_VIEW_SETTLEMENTS: 'Ver liquidaciones anticipadas',
+  CUSTOM_DATE: 'set_custom_sale_date',
+  NAME_CUSTOM_DATE: 'Definir fecha libre en ventas'
 });
 
 const SALE_PAYMENT = Object.freeze({
