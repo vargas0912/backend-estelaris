@@ -69,7 +69,7 @@ const SALES_VALIDATORS = Object.freeze({
   ITEM_DISCOUNT_INVALID: 'El descuento debe ser un número decimal entre 0 y 100',
 
   // items.*.tax_rate
-  ITEM_TAX_RATE_INVALID: 'La tasa de impuesto debe ser un número decimal',
+  ITEM_TAX_RATE_INVALID: 'La tasa de IVA de la venta la fija el sistema (16%)',
 
   // items.*.purch_id
   ITEM_PURCH_ID_INVALID: 'El id de compra de origen debe ser un número entero',
@@ -86,6 +86,8 @@ const SALES_VALIDATORS = Object.freeze({
   // anticipo
   ANTICIPO_AMOUNT_INVALID: 'El anticipo debe ser un número decimal mayor o igual a 0',
   ANTICIPO_EXCEEDS_TOTAL: 'El anticipo no puede ser mayor al total de la venta',
+  ANTICIPO_AND_POINTS_EXCEED_TOTAL: 'El anticipo más los puntos canjeados no pueden ser mayores al total de la venta',
+  DISCOUNT_EXCEEDS_SUBTOTAL: 'El descuento global no puede ser mayor al subtotal de la venta',
   ANTICIPO_PAYMENT_METHOD_REQUIRED: 'El método de pago del anticipo es requerido cuando el anticipo es mayor a 0',
   PAYMENT_METHOD_INVALID: "El método de pago de la venta debe ser: 'Efectivo', 'Transferencia', 'Vale despensa' o 'Tarjeta'",
   ANTICIPO_PAYMENT_METHOD_INVALID: "El método de pago del anticipo debe ser: 'Efectivo', 'Transferencia', 'Vale despensa' o 'Tarjeta'",
@@ -107,4 +109,8 @@ const TICKET_CONFIG = Object.freeze({
 
 const SORT_WHITELIST = Object.freeze(['id', 'sales_date', 'sales_total', 'status']);
 
-module.exports = { SALES_VALIDATORS, TICKET_CONFIG, SORT_WHITELIST };
+// Tasa de IVA de las ventas. La decide el servidor: la pantalla no la manda y una
+// tasa distinta enviada por la API se rechaza.
+const SALE_TAX_RATE = 16;
+
+module.exports = { SALES_VALIDATORS, TICKET_CONFIG, SORT_WHITELIST, SALE_TAX_RATE };

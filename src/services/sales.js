@@ -6,7 +6,7 @@ const {
 const { sequelize } = require('../models/index');
 const { Op, literal } = require('sequelize');
 const accountingEngine = require('./accountingEngine.service');
-const { TICKET_CONFIG, SORT_WHITELIST } = require('../constants/sales');
+const { TICKET_CONFIG, SORT_WHITELIST, SALE_TAX_RATE } = require('../constants/sales');
 const {
   getActiveConfig,
   getOrCreateCustomerPoints,
@@ -265,7 +265,7 @@ const createSale = async (body, userId) => {
       const qty = parseFloat(item.qty);
       const unitPrice = serverPrices ? serverPrices[i].unit_price : parseFloat(item.unit_price);
       const discount = serverPrices ? serverPrices[i].discount : parseFloat(item.discount || 0);
-      const taxRate = parseFloat(item.tax_rate !== undefined ? item.tax_rate : 16);
+      const taxRate = SALE_TAX_RATE;
       const lineSubtotal = parseFloat((qty * unitPrice * (1 - discount / 100)).toFixed(2));
 
       return {
@@ -285,11 +285,23 @@ const createSale = async (body, userId) => {
 
     // Calcular totales del header
     const subtotal = parseFloat(details.reduce((acc, d) => acc + d.subtotal, 0).toFixed(2));
-    // Los precios ya incluyen IVA: tax_amount solo desglosa el contenido en cada línea
-    const taxAmount = parseFloat(details.reduce((acc, d) => {
+    const headerDiscount = parseFloat(discountAmount);
+
+    // El descuento global no puede dejar la venta en negativo
+    if (headerDiscount > subtotal) {
+      await transaction.rollback();
+      return { error: 'DISCOUNT_EXCEEDS_SUBTOTAL' };
+    }
+
+    const salesTotal = parseFloat((subtotal - headerDiscount).toFixed(2));
+    // Los precios ya incluyen IVA: tax_amount desglosa el contenido de cada línea, y el
+    // descuento global lo reduce en la misma proporción (el IVA va sobre lo que se cobra)
+    const lineTax = details.reduce((acc, d) => {
       return acc + parseFloat((d.subtotal - d.subtotal / (1 + d.tax_rate / 100)).toFixed(2));
-    }, 0).toFixed(2));
-    const salesTotal = parseFloat((subtotal - parseFloat(discountAmount)).toFixed(2));
+    }, 0);
+    const taxAmount = subtotal > 0
+      ? parseFloat((lineTax * salesTotal / subtotal).toFixed(2))
+      : 0;
 
     // Lógica de lealtad: validar y calcular puntos
     const loyaltyConfig = await getActiveConfig(branchId);
@@ -327,6 +339,11 @@ const createSale = async (body, userId) => {
     if (parsedAnticipo > salesTotal) {
       await transaction.rollback();
       return { error: 'ANTICIPO_EXCEEDS_TOTAL' };
+    }
+    // Anticipo y puntos juntos tampoco pueden pasar del total (el saldo quedaría negativo)
+    if (parseFloat((parsedAnticipo + pointsDiscount).toFixed(2)) > salesTotal) {
+      await transaction.rollback();
+      return { error: 'ANTICIPO_AND_POINTS_EXCEED_TOTAL' };
     }
 
     // Determinar due_payment y status

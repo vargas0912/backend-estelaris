@@ -1095,11 +1095,15 @@ describe('[SALES] Test api sales /api/sales/', () => {
       expect(sale.details.map(d => parseFloat(d.tax_rate))).toEqual([16, 16]);
     });
 
-    test('Item con tax_rate explícito: no altera el total', async () => {
-      const response = await postSale([line(1080, { tax_rate: 8 })]).expect(200);
+    test('Item con tax_rate 16 explícito: se acepta y no altera el total', async () => {
+      const response = await postSale([line(1160, { tax_rate: 16 })]).expect(200);
 
-      expect(parseFloat(response.body.sale.sales_total)).toBe(1080);
-      expect(parseFloat(response.body.sale.tax_amount)).toBe(80);
+      expect(parseFloat(response.body.sale.sales_total)).toBe(1160);
+      expect(parseFloat(response.body.sale.tax_amount)).toBe(160);
+    });
+
+    test('Item con otra tasa de IVA: el servidor la rechaza (400)', async () => {
+      await postSale([line(1080, { tax_rate: 8 })]).expect(400);
     });
 
     test('Descuento de encabezado: total = subtotal - discount_amount', async () => {
