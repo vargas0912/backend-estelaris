@@ -258,7 +258,8 @@ const createVoucherWithLines = async ({
  *   Cargo  412 (Descuentos s/Ventas)  → sale.discount_amount        [si > 0]
  *
  * Venta de contado (se cobra en el momento; el anticipo, si hay, tiene su propia póliza):
- *   Cargo  111 (Caja)                  → total − anticipo − descuento por puntos
+ *   Cargo  111 Caja | 112 Bancos       → total − anticipo − descuento por puntos
+ *                                        (según sale.payment_method; sin método, Caja)
  *   Abono  113 (Clientes)              → mismo importe
  *
  * Asientos de lealtad (cuando aplican):

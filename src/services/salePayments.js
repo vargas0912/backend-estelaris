@@ -228,7 +228,14 @@ const deletePayment = async (id) => {
     }
 
     const restoredAmount = parseFloat(payment.payment_amount);
-    const newDue = parseFloat((parseFloat(saleForUpdate.due_payment) + restoredAmount).toFixed(2));
+
+    // Una liquidación cerró la deuda por menos de lo que se debía: el descuento también
+    // vuelve al saldo y deja de figurar en la venta. Sus cuotas se cerraron a valor
+    // completo, así que se reabren por el pago más el descuento.
+    const isSettlement = payment.payment_type === 'Liquidacion';
+    const settlementDiscount = isSettlement ? parseFloat(saleForUpdate.settlement_discount || 0) : 0;
+    const restoredDue = parseFloat((restoredAmount + settlementDiscount).toFixed(2));
+    const newDue = parseFloat((parseFloat(saleForUpdate.due_payment) + restoredDue).toFixed(2));
 
     let newStatus = saleForUpdate.status;
     if (saleForUpdate.status === 'Pagado') {
@@ -237,14 +244,13 @@ const deletePayment = async (id) => {
 
     await payment.destroy({ transaction });
 
-    await saleForUpdate.update(
-      { due_payment: newDue, status: newStatus },
-      { transaction }
-    );
+    const saleChanges = { due_payment: newDue, status: newStatus };
+    if (isSettlement) saleChanges.settlement_discount = null;
+    await saleForUpdate.update(saleChanges, { transaction });
 
     // Revert installments
     if (saleForUpdate.sales_type === 'Credito') {
-      await revertPaymentFromInstallments(payment.sale_id, restoredAmount, transaction);
+      await revertPaymentFromInstallments(payment.sale_id, restoredDue, transaction);
     }
 
     // Revertir la póliza del cobro en la misma transacción

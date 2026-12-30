@@ -23,6 +23,13 @@
  *   revertir   Venta cancelada o eliminada, abono, pago o gasto borrado cuya póliza
  *              sigue activa.
  *
+ * Además lista, sin cambiarlos, dos casos que necesitan una decisión a mano:
+ *   - Compra cancelada antes de este arreglo con su póliza activa. Su mercancía nunca
+ *     salió del inventario, así que revertir solo la póliza descuadraría el inventario
+ *     contra la cuenta 115.
+ *   - Venta que conserva el descuento de una liquidación que se borró. Su saldo quedó
+ *     corto por ese descuento.
+ *
  * Las pólizas canceladas que ya tenían reversa no necesitan nada: los reportes ahora
  * cuentan la original y la reversa, así que su neto ya queda en cero.
  *
@@ -185,6 +192,26 @@ const findToReverse = async () => {
   return sets.flat();
 };
 
+// Casos que el script solo muestra: arreglarlos requiere decidir sobre inventario o cartera
+const findToReview = async () => {
+  const sets = await Promise.all([
+    query(`SELECT DISTINCT 'purchase' AS ref_type, c.id AS ref_id, v.date AS doc_date,
+                  'compra cancelada con póliza activa: revisar si la mercancía salió del inventario' AS reason
+             FROM ${table('purchases')} c
+             JOIN accounting_vouchers v ON v.reference_type = 'purchase' AND v.reference_id = c.id AND ${ACTIVE_VOUCHER}
+            WHERE ${alive('purchases', 'c')} AND c.status = 'Cancelado' ${dateFilter('v.date')}`),
+    query(`SELECT 'sale' AS ref_type, s.id AS ref_id, s.sales_date AS doc_date,
+                  CONCAT('venta con descuento de liquidación borrada: al saldo le faltan ', s.settlement_discount) AS reason
+             FROM ${table('sales')} s
+            WHERE ${alive('sales', 's')} AND s.settlement_discount IS NOT NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM ${table('salePayments')} p
+                 WHERE p.sale_id = s.id AND p.payment_type = 'Liquidacion' AND ${alive('salePayments', 'p')})
+            ${dateFilter('s.sales_date')}`)
+  ]);
+  return sets.flat();
+};
+
 // ─── Ejecución ────────────────────────────────────────────────────────────────
 
 const toDay = (value) => (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
@@ -253,6 +280,12 @@ const main = async () => {
   console.log('\nResumen:');
   for (const [bucket, count] of Object.entries(summary)) {
     console.log(`  ${bucket}: ${count}`);
+  }
+
+  const review = await findToReview();
+  console.log(`\nPara revisar a mano (el script no los cambia): ${review.length}`);
+  for (const item of review) {
+    console.log(`revisar   ${item.ref_type.padEnd(14)} #${String(item.ref_id).padEnd(7)} ${toDay(item.doc_date)}  ${item.reason}`);
   }
 };
 
