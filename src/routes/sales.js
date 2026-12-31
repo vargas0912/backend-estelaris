@@ -496,6 +496,7 @@ router.get('/:id', [
  *                sales_date:
  *                  type: string
  *                  format: date
+ *                  description: Debe ser hoy (zona del sistema) salvo superadmin o privilegio set_custom_sale_date; si no, 403.
  *                sales_type:
  *                  type: string
  *                  enum: [Contado, Credito]
@@ -516,6 +517,7 @@ router.get('/:id', [
  *                  type: number
  *                  format: decimal
  *                  default: 0
+ *                  description: Descuento global en pesos. No puede pasar del subtotal; reduce el IVA en proporción.
  *                anticipo_amount:
  *                  type: number
  *                  format: decimal
@@ -558,7 +560,7 @@ router.get('/:id', [
  *                      tax_rate:
  *                        type: number
  *                        default: 16
- *                        description: Informativa. unit_price ya incluye IVA y no se suma al total
+ *                        description: La fija el servidor (16). Si se manda otra tasa, 400. unit_price ya incluye IVA y no se suma al total
  *                      purch_id:
  *                        type: integer
  *                        nullable: true
@@ -575,7 +577,9 @@ router.get('/:id', [
  *                  sale:
  *                    $ref: '#/components/schemas/sales'
  *        '400':
- *          description: Datos inválidos o entidad no encontrada
+ *          description: Datos inválidos, entidad no encontrada, descuento global mayor al subtotal (DISCOUNT_EXCEEDS_SUBTOTAL) o anticipo más puntos mayor al total (ANTICIPO_AND_POINTS_EXCEED_TOTAL)
+ *        '403':
+ *          description: Fecha distinta de hoy sin privilegio (DATE_GUARD_CONFLICT)
  *        '422':
  *          description: Stock insuficiente
  */
@@ -584,7 +588,8 @@ router.post('/', [
   authMidleware,
   branchScope,
   valiAddRecord,
-  checkRol([ROLE.USER, ROLE.ADMIN], SALE.ADD)
+  checkRol([ROLE.USER, ROLE.ADMIN], SALE.ADD),
+  customDateGuard({ field: 'sales_date', privilege: SALE.CUSTOM_DATE })
 ], addRecord);
 
 /**
