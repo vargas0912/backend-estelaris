@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const { getEmployee } = require('../services/employees');
@@ -12,7 +12,7 @@ const getProfile = async (req, res) => {
     const employee = await getEmployee(req.employee.id);
     res.send({ employee });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_PROFILE -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_PROFILE', error);
   }
 };
 
@@ -22,7 +22,7 @@ const getPayroll = async (req, res) => {
     const { lines, total } = await getPayrollLinesByEmployee(req.employee.id, page, limit);
     res.send(buildPaginationResponse('payrollLines', lines, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_PAYROLL -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_PAYROLL', error);
   }
 };
 
@@ -38,7 +38,7 @@ const getPayrollLine = async (req, res) => {
 
     res.send({ line });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_PAYROLL_LINE -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_PAYROLL_LINE', error);
   }
 };
 
@@ -48,7 +48,7 @@ const getVacations = async (req, res) => {
     const { vacations, total } = await getVacationsByEmployee(req.employee.id, page, limit);
     res.send(buildPaginationResponse('vacations', vacations, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_VACATIONS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_VACATIONS', error);
   }
 };
 
@@ -58,7 +58,7 @@ const createVacationRequest = async (req, res) => {
     const vacation = await requestVacation(validatedData, req.employee.id);
     res.status(201).send({ vacation });
   } catch (error) {
-    handleHttpError(res, `ERROR_REQUEST_VACATION -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_REQUEST_VACATION', error);
   }
 };
 
@@ -68,7 +68,7 @@ const getLoans = async (req, res) => {
     const { loans, total } = await getLoansByEmployee(req.employee.id, page, limit);
     res.send(buildPaginationResponse('loans', loans, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_LOANS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_LOANS', error);
   }
 };
 
@@ -81,7 +81,7 @@ const createLoanRequest = async (req, res) => {
     );
     res.status(201).send({ loan });
   } catch (error) {
-    handleHttpError(res, `ERROR_REQUEST_LOAN -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_REQUEST_LOAN', error);
   }
 };
 

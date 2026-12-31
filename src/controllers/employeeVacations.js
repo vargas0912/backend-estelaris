@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -41,7 +41,7 @@ const getRecord = async (req, res) => {
 
     res.send({ vacation });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -68,7 +68,7 @@ const createRecord = async (req, res) => {
     const vacation = await requestVacation(data, data.employee_id);
     res.status(201).send({ vacation });
   } catch (error) {
-    handleHttpError(res, `ERROR_CREATE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CREATE_RECORD', error);
   }
 };
 
@@ -92,7 +92,7 @@ const approveRecord = async (req, res) => {
 
     res.send({ vacation: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_APPROVE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_APPROVE_RECORD', error);
   }
 };
 
@@ -116,7 +116,7 @@ const rejectRecord = async (req, res) => {
 
     res.send({ vacation: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_REJECT_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_REJECT_RECORD', error);
   }
 };
 
@@ -129,7 +129,7 @@ const deleteRecord = async (req, res) => {
     const result = await deleteVacation(id);
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

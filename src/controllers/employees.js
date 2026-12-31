@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 const { users, privileges: privilegesModel } = require('../models/index');
 const { ROLE } = require('../constants/roles');
@@ -55,7 +55,7 @@ const getRecord = async(req, res) => {
 
     res.send({ employee });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -90,7 +90,7 @@ const addRecord = async(req, res) => {
 
     res.send({ employee });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -102,7 +102,7 @@ const updateRecord = async(req, res) => {
 
     res.send({ employee });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -113,7 +113,7 @@ const deleteRecord = async(req, res) => {
     const result = await deleteEmployee(req.id);
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 
@@ -142,7 +142,7 @@ const grantAccess = async(req, res) => {
 
     res.status(201).send(result);
   } catch (error) {
-    handleHttpError(res, `ERROR_GRANT_ACCESS --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GRANT_ACCESS', error);
   }
 };
 
@@ -178,7 +178,7 @@ const assignAccess = async (req, res) => {
 
     res.status(201).send(result);
   } catch (error) {
-    handleHttpError(res, `ERROR_ASSIGN_ACCESS --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ASSIGN_ACCESS', error);
   }
 };
 
@@ -199,7 +199,7 @@ const revokeAccess = async (req, res) => {
 
     res.send(result);
   } catch (error) {
-    handleHttpError(res, `ERROR_REVOKE_ACCESS --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_REVOKE_ACCESS', error);
   }
 };
 

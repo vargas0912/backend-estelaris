@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { loyaltyConfig } = require('../models/index');
 const { getPaginationParams } = require('../utils/pagination');
 
@@ -27,7 +27,7 @@ const getConfig = async (req, res) => {
 
     res.send({ config });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_LOYALTY_CONFIG -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_LOYALTY_CONFIG', error);
   }
 };
 
@@ -44,7 +44,7 @@ const listAllConfigs = async (req, res) => {
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }
     });
   } catch (error) {
-    handleHttpError(res, `ERROR_LIST_LOYALTY_CONFIGS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_LIST_LOYALTY_CONFIGS', error);
   }
 };
 
@@ -57,7 +57,7 @@ const createConfig = async (req, res) => {
     const config = await loyaltyConfig.create(data);
     res.status(201).send({ config });
   } catch (error) {
-    handleHttpError(res, `ERROR_CREATE_LOYALTY_CONFIG -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CREATE_LOYALTY_CONFIG', error);
   }
 };
 
@@ -78,7 +78,7 @@ const updateConfig = async (req, res) => {
     await config.update(updateData);
     res.send({ config });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_LOYALTY_CONFIG -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_LOYALTY_CONFIG', error);
   }
 };
 
@@ -98,7 +98,7 @@ const getCustomerPoints = async (req, res) => {
 
     res.send({ points: pointsSummary });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_CUSTOMER_POINTS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_CUSTOMER_POINTS', error);
   }
 };
 
@@ -124,7 +124,7 @@ const getCustomerTransactions = async (req, res) => {
       }
     });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_CUSTOMER_TRANSACTIONS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_CUSTOMER_TRANSACTIONS', error);
   }
 };
 
@@ -147,7 +147,7 @@ const adjustPoints = async (req, res) => {
     const points = await getCustomerPointsSummary(customerId);
     res.send({ success: true, points });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADJUST_POINTS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADJUST_POINTS', error);
   }
 };
 
@@ -160,7 +160,7 @@ const processExpired = async (req, res) => {
     const result = await processExpiredPoints(userId);
     res.send(result);
   } catch (error) {
-    handleHttpError(res, `ERROR_PROCESS_EXPIRED_POINTS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_PROCESS_EXPIRED_POINTS', error);
   }
 };
 

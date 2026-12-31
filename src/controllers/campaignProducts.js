@@ -1,19 +1,10 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams } = require('../utils/pagination');
 const campaignProductsService = require('../services/campaignProducts');
 const {
-  ERROR_GET_CAMPAIGN_PRODUCTS,
-  ERROR_GET_CAMPAIGN_PRODUCT,
-  ERROR_CREATE_CAMPAIGN_PRODUCT,
-  ERROR_UPDATE_CAMPAIGN_PRODUCT,
-  ERROR_DELETE_CAMPAIGN_PRODUCT,
   ERROR_CAMPAIGN_PRODUCT_NOT_FOUND,
   ERROR_PRODUCT_ALREADY_IN_CAMPAIGN,
-  ERROR_GET_BRANCH_OVERRIDES,
-  ERROR_CREATE_BRANCH_OVERRIDE,
-  ERROR_UPDATE_BRANCH_OVERRIDE,
-  ERROR_DELETE_BRANCH_OVERRIDE,
   ERROR_BRANCH_OVERRIDE_NOT_FOUND,
   ERROR_BRANCH_OVERRIDE_ALREADY_EXISTS
 } = require('../constants/campaignProducts');
@@ -35,7 +26,7 @@ const getProductsByCampaign = async(req, res) => {
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_CAMPAIGN_PRODUCTS, 500);
+    handleCatchError(res, 'ERROR_GET_CAMPAIGN_PRODUCTS', error);
   }
 };
 
@@ -56,7 +47,7 @@ const getCampaignProduct = async(req, res) => {
       data: product
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_CAMPAIGN_PRODUCT, 500);
+    handleCatchError(res, 'ERROR_GET_CAMPAIGN_PRODUCT', error);
   }
 };
 
@@ -79,7 +70,7 @@ const createCampaignProduct = async(req, res) => {
     if (error.name === 'SequelizeValidationError') {
       return handleHttpError(res, error.errors[0].message, 400);
     }
-    handleHttpError(res, ERROR_CREATE_CAMPAIGN_PRODUCT, 500);
+    handleCatchError(res, 'ERROR_CREATE_CAMPAIGN_PRODUCT', error);
   }
 };
 
@@ -103,7 +94,7 @@ const updateCampaignProduct = async(req, res) => {
     if (error.name === 'SequelizeValidationError') {
       return handleHttpError(res, error.errors[0].message, 400);
     }
-    handleHttpError(res, ERROR_UPDATE_CAMPAIGN_PRODUCT, 500);
+    handleCatchError(res, 'ERROR_UPDATE_CAMPAIGN_PRODUCT', error);
   }
 };
 
@@ -124,7 +115,7 @@ const deleteCampaignProduct = async(req, res) => {
       message: 'Producto eliminado de la campaña correctamente'
     });
   } catch (error) {
-    handleHttpError(res, ERROR_DELETE_CAMPAIGN_PRODUCT, 500);
+    handleCatchError(res, 'ERROR_DELETE_CAMPAIGN_PRODUCT', error);
   }
 };
 
@@ -141,7 +132,7 @@ const getBranchOverrides = async(req, res) => {
       data: overrides
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_BRANCH_OVERRIDES, 500);
+    handleCatchError(res, 'ERROR_GET_BRANCH_OVERRIDES', error);
   }
 };
 
@@ -166,7 +157,7 @@ const createBranchOverride = async(req, res) => {
     if (error.message === 'Ya existe un override para esta sucursal') {
       return handleHttpError(res, ERROR_BRANCH_OVERRIDE_ALREADY_EXISTS, 400);
     }
-    handleHttpError(res, ERROR_CREATE_BRANCH_OVERRIDE, 500);
+    handleCatchError(res, 'ERROR_CREATE_BRANCH_OVERRIDE', error);
   }
 };
 
@@ -192,7 +183,7 @@ const updateBranchOverride = async(req, res) => {
       data: override
     });
   } catch (error) {
-    handleHttpError(res, ERROR_UPDATE_BRANCH_OVERRIDE, 500);
+    handleCatchError(res, 'ERROR_UPDATE_BRANCH_OVERRIDE', error);
   }
 };
 
@@ -214,7 +205,7 @@ const deleteBranchOverride = async(req, res) => {
       message: 'Override de sucursal eliminado correctamente'
     });
   } catch (error) {
-    handleHttpError(res, ERROR_DELETE_BRANCH_OVERRIDE, 500);
+    handleCatchError(res, 'ERROR_DELETE_BRANCH_OVERRIDE', error);
   }
 };
 

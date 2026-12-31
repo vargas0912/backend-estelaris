@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 const { getAllowedBranchIds, canAccessBranch } = require('../utils/branchAccess');
 
@@ -41,7 +41,7 @@ const getRecordsBySale = async (req, res) => {
     const { payments, total } = await getPaymentsBySale(data.sale_id, page, limit);
     res.send(buildPaginationResponse('payments', payments, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_SALE -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_SALE', error);
   }
 };
 
@@ -62,7 +62,7 @@ const getRecord = async (req, res) => {
 
     res.send({ payment });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -91,7 +91,7 @@ const addRecord = async (req, res) => {
 
     res.send({ payment });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -119,7 +119,7 @@ const deleteRecord = async (req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

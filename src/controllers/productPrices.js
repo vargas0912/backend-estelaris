@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -49,7 +49,7 @@ const getRecord = async(req, res) => {
 
     res.send({ price });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -65,7 +65,7 @@ const getRecordsByProduct = async(req, res) => {
     const { prices, total } = await getPricesByProduct(data.product_id, page, limit);
     res.send(buildPaginationResponse('prices', prices, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_PRODUCT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_PRODUCT', error);
   }
 };
 
@@ -81,7 +81,7 @@ const getRecordsByPriceList = async(req, res) => {
     const { prices, total } = await getPricesByPriceList(data.price_list_id, page, limit);
     res.send(buildPaginationResponse('prices', prices, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_PRICE_LIST -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_PRICE_LIST', error);
   }
 };
 
@@ -98,7 +98,7 @@ const addRecord = async(req, res) => {
 
     res.send({ price });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -110,7 +110,7 @@ const updateRecord = async(req, res) => {
 
     res.send({ price });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -121,7 +121,7 @@ const deleteRecord = async(req, res) => {
     const result = await deleteProductPrice(req.id);
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 
@@ -137,7 +137,7 @@ const generateByProduct = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_GENERATE_BY_PRODUCT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GENERATE_BY_PRODUCT', error);
   }
 };
 
@@ -153,7 +153,7 @@ const generateByPriceList = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_GENERATE_BY_PRICE_LIST -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GENERATE_BY_PRICE_LIST', error);
   }
 };
 
@@ -168,7 +168,7 @@ const generateAll = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_GENERATE_ALL -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GENERATE_ALL', error);
   }
 };
 
@@ -184,7 +184,7 @@ const recalculateByProduct = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_RECALCULATE_BY_PRODUCT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_RECALCULATE_BY_PRODUCT', error);
   }
 };
 

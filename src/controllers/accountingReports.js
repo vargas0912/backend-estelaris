@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const {
   getJournal: getJournalService,
   getLedger: getLedgerService,
@@ -16,7 +16,7 @@ const getJournal = async (req, res) => {
     const data = await getJournalService(filters);
     res.send({ vouchers: data });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_JOURNAL -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_JOURNAL', error);
   }
 };
 
@@ -31,7 +31,7 @@ const getLedger = async (req, res) => {
     if (error.message === 'ACCOUNT_NOT_FOUND') {
       return handleHttpError(res, 'ACCOUNT_NOT_FOUND', 404);
     }
-    handleHttpError(res, `ERROR_GET_LEDGER -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_LEDGER', error);
   }
 };
 
@@ -42,7 +42,7 @@ const getTrialBalance = async (req, res) => {
     const data = await getTrialBalanceService(filters);
     res.send(data);
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_TRIAL_BALANCE -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_TRIAL_BALANCE', error);
   }
 };
 
@@ -53,7 +53,7 @@ const getBalanceSheet = async (req, res) => {
     const data = await getBalanceSheetService(filters);
     res.send(data);
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_BALANCE_SHEET -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_BALANCE_SHEET', error);
   }
 };
 
@@ -65,7 +65,7 @@ const getIncomeStatement = async (req, res) => {
     const data = await getIncomeStatementService(filters);
     res.send(data);
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_INCOME_STATEMENT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_INCOME_STATEMENT', error);
   }
 };
 

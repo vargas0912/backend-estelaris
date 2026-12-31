@@ -12,6 +12,8 @@ const { sequelize } = require('./models/index');
 const logger = require('./utils/logger');
 const { corsOrigins, productionWarnings } = require('./config/security');
 const { csrfProtection } = require('./middlewares/csrf');
+const { checkDatabase } = require('./utils/healthCheck');
+const { resolveUnhandledError } = require('./utils/unhandledError');
 
 class Server {
   constructor(environment) {
@@ -122,10 +124,13 @@ class Server {
       res.send(openApiConfiguration);
     });
 
-    // Health check endpoint
-    this.app.get('/health', (req, res) => {
-      res.status(200).json({
-        status: 'ok',
+    // Health check: responde 200 solo si MySQL contesta; si no, 503 para que el
+    // monitoreo (o el script de despliegue) lo note. El detalle va al log.
+    this.app.get('/health', async (req, res) => {
+      const database = await checkDatabase(sequelize);
+      res.status(database.ok ? 200 : 503).json({
+        status: database.ok ? 'ok' : 'error',
+        database: database.ok ? 'ok' : 'unavailable',
         timestamp: new Date().toISOString(),
         uptime: process.uptime(),
         environment: process.env.NODE_ENV || 'development'
@@ -147,30 +152,25 @@ class Server {
       });
     });
 
-    // Middleware global de manejo de errores
+    // Middleware global de manejo de errores (lo que llega con next(err) o se lanza
+    // fuera de un try/catch). Nunca manda al cliente el mensaje técnico ni el stack.
     // eslint-disable-next-line no-unused-vars
     this.app.use((err, req, res, next) => {
-      // Log del error
-      logger.error('Unhandled error:', {
-        error: err.message,
-        stack: err.stack,
+      const { status, body } = resolveUnhandledError(err);
+      const meta = {
+        error: err && err.message,
         path: req.originalUrl,
         method: req.method,
-        ip: req.ip
-      });
-
-      // Determinar código de estado
-      const statusCode = err.status || err.statusCode || 500;
-
-      // En producción, no exponer detalles del error
-      const errorResponse = {
-        error: process.env.NODE_ENV === 'production'
-          ? 'Internal Server Error'
-          : err.message,
-        ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
+        userId: req.user ? req.user.id : undefined
       };
 
-      res.status(statusCode).json(errorResponse);
+      if (status >= 500) {
+        logger.error('Unhandled error:', { ...meta, stack: err && err.stack });
+      } else {
+        logger.warn('Request rejected:', { ...meta, status });
+      }
+
+      res.status(status).json(body);
     });
   }
 

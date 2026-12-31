@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -33,7 +33,7 @@ const getCurrent = async (req, res) => {
 
     res.send({ period });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_CURRENT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_CURRENT', error);
   }
 };
 
@@ -49,7 +49,7 @@ const getRecord = async (req, res) => {
 
     res.send({ period });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -65,7 +65,7 @@ const addRecord = async (req, res) => {
 
     res.send({ period: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -87,7 +87,7 @@ const closeRecord = async (req, res) => {
 
     res.send({ period: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_CLOSE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CLOSE_RECORD', error);
   }
 };
 
@@ -108,7 +108,7 @@ const reopenRecord = async (req, res) => {
 
     res.send({ period: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_REOPEN_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_REOPEN_RECORD', error);
   }
 };
 
@@ -129,7 +129,7 @@ const lockRecord = async (req, res) => {
 
     res.send({ period: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_LOCK_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_LOCK_RECORD', error);
   }
 };
 

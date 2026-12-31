@@ -1,6 +1,6 @@
 const { matchedData } = require('express-validator');
 
-const { handleHttpError, handleForbidden } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleCatchError } = require('../utils/handleErorr');
 const { PRIVILEGE_TEMPLATE_ERRORS: ERR } = require('../constants/privileges');
 const { ROLE } = require('../constants/roles');
 const { users } = require('../models/index');
@@ -39,11 +39,7 @@ const grantsUnownedPrivileges = async(req, templateId) => {
  * @param {string} prefix Message prefix for unexpected errors
  */
 const sendError = (res, error, prefix) => {
-  if (error && error.status) {
-    handleHttpError(res, error.message, error.status);
-    return;
-  }
-  handleHttpError(res, `${prefix} --> ${error}`, 400);
+  handleCatchError(res, prefix, error);
 };
 
 /**

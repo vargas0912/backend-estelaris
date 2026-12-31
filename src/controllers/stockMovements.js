@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 const { getMovementsByProduct } = require('../services/stockMovements');
 
@@ -11,7 +11,7 @@ const getMovementsByProductHandler = async (req, res) => {
     const { movements, total } = await getMovementsByProduct(data.product_id, page, limit, sortOrder);
     res.send(buildPaginationResponse('movements', movements, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_MOVEMENTS_BY_PRODUCT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_MOVEMENTS_BY_PRODUCT', error);
   }
 };
 

@@ -1,6 +1,6 @@
 const { matchedData } = require('express-validator');
 const { users } = require('../models/index');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 const { getUsers, getUser, changePassword, resetPassword } = require('../services/users');
 const { USER: USER_ERRORS } = require('../constants/errors');
@@ -119,7 +119,7 @@ const updateRecord = async(req, res) => {
 
     res.send({ user });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -157,7 +157,7 @@ const deleteRecord = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -180,7 +180,7 @@ const changePasswordRecord = async(req, res) => {
 
     res.send({ message: 'PASSWORD_CHANGED_SUCCESSFULLY', must_change_password: false });
   } catch (error) {
-    handleHttpError(res, `ERROR_CHANGE_PASSWORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CHANGE_PASSWORD', error);
   }
 };
 

@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { getSystemSettings, getSystemSetting, getAppConfigSettings, updateSystemSetting } = require('../services/systemSettings');
 
 const getRecords = async (req, res) => {
@@ -9,7 +9,7 @@ const getRecords = async (req, res) => {
     const settings = await getSystemSettings(category);
     res.send({ settings });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_SETTINGS -> ${error}`, 500);
+    handleCatchError(res, 'ERROR_GET_SETTINGS', error);
   }
 };
 
@@ -25,7 +25,7 @@ const getRecord = async (req, res) => {
 
     res.send({ setting });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_SETTING -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_SETTING', error);
   }
 };
 
@@ -34,7 +34,7 @@ const getAppConfig = async (req, res) => {
     const settings = await getAppConfigSettings();
     res.send({ settings });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_APP_CONFIG -> ${error}`, 500);
+    handleCatchError(res, 'ERROR_GET_APP_CONFIG', error);
   }
 };
 
@@ -52,7 +52,7 @@ const updateRecord = async (req, res) => {
 
     res.send({ setting: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_SETTING -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_SETTING', error);
   }
 };
 

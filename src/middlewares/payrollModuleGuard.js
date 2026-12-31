@@ -1,4 +1,4 @@
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError } = require('../utils/handleErorr');
 const { getSystemSetting } = require('../services/systemSettings');
 
 const CACHE_TTL_MS = 60_000;
@@ -18,7 +18,7 @@ const payrollModuleGuard = async (req, res, next) => {
     }
     next();
   } catch (error) {
-    return handleHttpError(res, 'PAYROLL_MODULE_GUARD_ERROR', 500);
+    return handleServerError(res, 'PAYROLL_MODULE_GUARD_ERROR', error);
   }
 };
 
