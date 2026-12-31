@@ -58,7 +58,12 @@ Route → authMiddleware → validator → checkRol → Controller → Service �
 
 **Authorization:** Three roles: `superadmin` (bypasses checks), `admin`, `user`. Granular privileges via `userprivileges` table with codenames like `view_users`, `create_product`.
 
-**Error handling:** Use `handleHttpError(res, 'ERROR_KEY', statusCode)` from `src/utils/handleErorr.js`.
+**Error handling:** helpers in `src/utils/handleErorr.js`:
+- `handleHttpError(res, 'ERROR_KEY', statusCode)` for an expected case you detect yourself (404, business rule).
+- In every `catch`, use `handleCatchError(res, 'ERROR_CONTEXT', error)`: business codes, `error.status` 4xx and Sequelize validation/unique/FK/data errors answer 4xx with a stable code (`INVALID_DATA`, `DUPLICATE_RECORD`, `INVALID_REFERENCE`, `RECORD_IN_USE`) and log a warning; anything else answers 500 with a generic message and logs the error with stack, method, path and user. Never put `${error}` in a response.
+- `handleServerError(res, 'ERROR_CONTEXT', error)` when the failure can only be a server error.
+
+**Health check:** `GET /health` runs `SELECT 1` on MySQL (timeout `HEALTH_DB_TIMEOUT_MS`, 3s by default): 200 `{ status: 'ok', database: 'ok' }`, or 503 `{ status: 'error', database: 'unavailable' }`.
 
 **Validation:** Controllers use `matchedData(req)` to get validated fields only.
 

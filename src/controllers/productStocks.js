@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 const { canAccessBranch } = require('../utils/branchAccess');
 
@@ -48,7 +48,7 @@ const getRecord = async (req, res) => {
 
     res.send({ stock });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -65,7 +65,7 @@ const getRecordsByProduct = async (req, res) => {
     const { stocks, total } = await getStocksByProduct(data.product_id, page, limit, search);
     res.send(buildPaginationResponse('stocks', stocks, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_PRODUCT -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_PRODUCT', error);
   }
 };
 
@@ -89,7 +89,7 @@ const getRecordsByBranch = async (req, res) => {
     const { stocks, total } = await getStocksByBranch(data.branch_id, page, limit, search, data.sortBy, data.sortOrder, inStock);
     res.send(buildPaginationResponse('stocks', stocks, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_BRANCH', error);
   }
 };
 
@@ -106,7 +106,7 @@ const addRecord = async (req, res) => {
 
     res.send({ stock });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -118,7 +118,7 @@ const updateRecord = async (req, res) => {
 
     res.send({ stock });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -129,7 +129,7 @@ const deleteRecord = async (req, res) => {
     const result = await deleteProductStock(req.id);
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

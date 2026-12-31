@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { getCompanyInfo, updateCompanyInfo } = require('../services/companyInfo');
 
 const getRecord = async (req, res) => {
@@ -13,7 +13,7 @@ const getRecord = async (req, res) => {
 
     res.send({ companyInfo });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_COMPANY_INFO -> ${error}`, 500);
+    handleCatchError(res, 'ERROR_GET_COMPANY_INFO', error);
   }
 };
 
@@ -29,7 +29,7 @@ const updateRecord = async (req, res) => {
 
     res.send({ companyInfo: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_COMPANY_INFO -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_COMPANY_INFO', error);
   }
 };
 

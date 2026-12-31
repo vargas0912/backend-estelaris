@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { canAccessBranch } = require('../utils/branchAccess');
 
 const {
@@ -42,7 +42,7 @@ const getRecord = async(req, res) => {
 
     res.send({ assignment });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_USER_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_USER_BRANCH', error);
   }
 };
 
@@ -65,7 +65,7 @@ const addRecord = async(req, res) => {
 
     res.send({ assignment: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_ASSIGN_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ASSIGN_BRANCH', error);
   }
 };
 
@@ -75,7 +75,7 @@ const deleteRecord = async(req, res) => {
     const result = await removeBranch(id);
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_REMOVE_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_REMOVE_BRANCH', error);
   }
 };
 

@@ -1,5 +1,5 @@
 const { getOneUserPrivilege } = require('../services/user-privileges');
-const { handleForbidden } = require('../utils/handleErorr');
+const { handleForbidden, handleServerError } = require('../utils/handleErorr');
 
 const { ROLE } = require('../constants/roles');
 
@@ -32,7 +32,9 @@ const checkRol = (roles, codename) => async(req, res, next) => {
 
     next();
   } catch (error) {
-    handleForbidden(res, 'ERROR_NOT_PERMISSION');
+    // Falla al revisar el permiso (p. ej. la base de datos): se niega el acceso
+    // y se registra como error del servidor, no como falta de permiso.
+    handleServerError(res, 'ERROR_CHECKING_PERMISSION', error);
   }
 };
 

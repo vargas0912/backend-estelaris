@@ -109,7 +109,7 @@ const loginCtrl = async(req, res) => {
     issueCsrfToken(res);
     res.send({ sesion });
   } catch (error) {
-    handleHttpError(res, LOGIN.ERR_LOGIN, 400);
+    handleServerError(res, LOGIN.ERR_LOGIN, error);
   }
 };
 
@@ -130,7 +130,7 @@ const refreshCtrl = async(req, res) => {
       expires_at: new Date(Date.now() + JWT_EXPIRY_MS).toISOString()
     });
   } catch (error) {
-    handleHttpError(res, 'ERROR_REFRESH_TOKEN', 400);
+    handleServerError(res, 'ERROR_REFRESH_TOKEN', error);
   }
 };
 
@@ -156,7 +156,7 @@ const verifyPasswordCtrl = async (req, res) => {
     }
     res.send({ ok: true });
   } catch (error) {
-    handleHttpError(res, 'ERROR_VERIFY_PASSWORD', 400);
+    handleServerError(res, 'ERROR_VERIFY_PASSWORD', error);
   }
 };
 

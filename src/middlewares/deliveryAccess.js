@@ -1,6 +1,6 @@
 const { saleDeliveries, employees } = require('../models/index');
 const { getOneUserPrivilege } = require('../services/user-privileges');
-const { handleForbidden } = require('../utils/handleErorr');
+const { handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { ROLE } = require('../constants/roles');
 const { SALE_DELIVERY, DRIVER } = require('../constants/modules');
 
@@ -44,7 +44,7 @@ const checkDeliveryTransitionAccess = async (req, res, next) => {
 
     handleForbidden(res, 'NOT_PRIVILEGE');
   } catch (error) {
-    handleForbidden(res, 'ERROR_NOT_PERMISSION');
+    handleServerError(res, 'ERROR_CHECKING_PERMISSION', error);
   }
 };
 

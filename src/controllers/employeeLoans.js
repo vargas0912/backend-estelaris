@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -45,7 +45,7 @@ const getRecord = async (req, res) => {
 
     res.send({ loan });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -78,7 +78,7 @@ const createRecord = async (req, res) => {
     const loan = await requestLoan(payload, req.user.id);
     res.status(201).send({ loan });
   } catch (error) {
-    handleHttpError(res, `ERROR_CREATE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CREATE_RECORD', error);
   }
 };
 
@@ -109,7 +109,7 @@ const approveRecord = async (req, res) => {
 
     res.send({ loan: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_APPROVE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_APPROVE_RECORD', error);
   }
 };
 
@@ -140,7 +140,7 @@ const cancelRecord = async (req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_CANCEL_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CANCEL_RECORD', error);
   }
 };
 
@@ -155,7 +155,7 @@ const deleteRecord = async (req, res) => {
     const result = await deleteLoan(id);
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

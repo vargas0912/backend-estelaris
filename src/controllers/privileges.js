@@ -1,6 +1,6 @@
 const { matchedData } = require('express-validator');
 
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { users } = require('../models/index');
 
 const {
@@ -30,7 +30,7 @@ const addPrivilegeRecord = async(req, res) => {
 
     res.send({ privilege });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -44,7 +44,7 @@ const updatePrivilegeRecord = async(req, res) => {
 
     res.send({ privilege });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -55,7 +55,7 @@ const deletePrivilegeRecord = async(req, res) => {
     const privilege = await deletePrivilege(req.id);
     res.send({ privilege });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -158,7 +158,7 @@ const addUserPrivilegeRecord = async(req, res) => {
 
     res.send({ privilege });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -209,7 +209,7 @@ const copyPrivilegesFromTemplateRecord = async(req, res) => {
 
     res.status(201).send({ copied });
   } catch (error) {
-    handleHttpError(res, `ERROR_COPYING_PRIVILEGES --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_COPYING_PRIVILEGES', error);
   }
 };
 
@@ -241,7 +241,7 @@ const deleteUserPrivilegeRecord = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 

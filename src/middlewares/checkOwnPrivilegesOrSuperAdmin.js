@@ -1,5 +1,5 @@
 const { getOneUserPrivilege } = require('../services/user-privileges');
-const { handleForbidden } = require('../utils/handleErorr');
+const { handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { ROLE } = require('../constants/roles');
 
 /**
@@ -45,8 +45,7 @@ const checkOwnPrivilegesOrSuperAdmin = (privilegeCodename = null) => async(req, 
     // Si llegamos aquí, no tiene permiso
     handleForbidden(res, 'ERROR_NOT_PERMISSION');
   } catch (error) {
-    console.error('[checkOwnPrivilegesOrSuperAdmin] Error:', error);
-    handleForbidden(res, 'ERROR_NOT_PERMISSION');
+    handleServerError(res, 'ERROR_CHECKING_PERMISSION', error);
   }
 };
 

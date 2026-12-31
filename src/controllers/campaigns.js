@@ -1,23 +1,11 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams } = require('../utils/pagination');
 const campaignsService = require('../services/campaigns');
 const { getCampaignDiscountsForBranch } = require('../services/salePricing');
 const {
-  ERROR_GET_CAMPAIGNS,
-  ERROR_GET_CAMPAIGN,
-  ERROR_CREATE_CAMPAIGN,
-  ERROR_UPDATE_CAMPAIGN,
-  ERROR_DELETE_CAMPAIGN,
-  ERROR_ACTIVATE_CAMPAIGN,
-  ERROR_DEACTIVATE_CAMPAIGN,
   ERROR_CAMPAIGN_NOT_FOUND,
-  ERROR_GET_ACTIVE_CAMPAIGNS,
-  ERROR_GET_CAMPAIGN_BRANCHES,
-  ERROR_ADD_CAMPAIGN_BRANCHES,
-  ERROR_REMOVE_CAMPAIGN_BRANCH,
-  ERROR_BRANCH_NOT_IN_CAMPAIGN,
-  ERROR_GET_CAMPAIGN_STATS
+  ERROR_BRANCH_NOT_IN_CAMPAIGN
 } = require('../constants/campaigns');
 
 /**
@@ -35,7 +23,7 @@ const getCampaigns = async (req, res) => {
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_CAMPAIGNS, 500);
+    handleCatchError(res, 'ERROR_GET_CAMPAIGNS', error);
   }
 };
 
@@ -53,7 +41,7 @@ const getActiveCampaigns = async (req, res) => {
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_ACTIVE_CAMPAIGNS, 500);
+    handleCatchError(res, 'ERROR_GET_ACTIVE_CAMPAIGNS', error);
   }
 };
 
@@ -67,7 +55,7 @@ const getSaleCampaignDiscounts = async (req, res) => {
     const data = await getCampaignDiscountsForBranch(branchId);
     res.status(200).json({ ok: true, data });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_ACTIVE_CAMPAIGNS, 500);
+    handleCatchError(res, 'ERROR_GET_ACTIVE_CAMPAIGNS', error);
   }
 };
 
@@ -88,7 +76,7 @@ const getCampaign = async (req, res) => {
       data: campaign
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_CAMPAIGN, 500);
+    handleCatchError(res, 'ERROR_GET_CAMPAIGN', error);
   }
 };
 
@@ -108,7 +96,7 @@ const createCampaign = async (req, res) => {
     if (error.name === 'SequelizeValidationError') {
       return handleHttpError(res, error.errors[0].message, 400);
     }
-    handleHttpError(res, ERROR_CREATE_CAMPAIGN, 500);
+    handleCatchError(res, 'ERROR_CREATE_CAMPAIGN', error);
   }
 };
 
@@ -132,7 +120,7 @@ const updateCampaign = async (req, res) => {
     if (error.name === 'SequelizeValidationError') {
       return handleHttpError(res, error.errors[0].message, 400);
     }
-    handleHttpError(res, ERROR_UPDATE_CAMPAIGN, 500);
+    handleCatchError(res, 'ERROR_UPDATE_CAMPAIGN', error);
   }
 };
 
@@ -153,7 +141,7 @@ const activateCampaign = async (req, res) => {
       data: campaign
     });
   } catch (error) {
-    handleHttpError(res, ERROR_ACTIVATE_CAMPAIGN, 500);
+    handleCatchError(res, 'ERROR_ACTIVATE_CAMPAIGN', error);
   }
 };
 
@@ -174,7 +162,7 @@ const deactivateCampaign = async (req, res) => {
       data: campaign
     });
   } catch (error) {
-    handleHttpError(res, ERROR_DEACTIVATE_CAMPAIGN, 500);
+    handleCatchError(res, 'ERROR_DEACTIVATE_CAMPAIGN', error);
   }
 };
 
@@ -195,7 +183,7 @@ const deleteCampaign = async (req, res) => {
       message: 'Campaña eliminada correctamente'
     });
   } catch (error) {
-    handleHttpError(res, ERROR_DELETE_CAMPAIGN, 500);
+    handleCatchError(res, 'ERROR_DELETE_CAMPAIGN', error);
   }
 };
 
@@ -216,7 +204,7 @@ const getCampaignBranches = async (req, res) => {
       data: branches
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_CAMPAIGN_BRANCHES, 500);
+    handleCatchError(res, 'ERROR_GET_CAMPAIGN_BRANCHES', error);
   }
 };
 
@@ -241,7 +229,7 @@ const addCampaignBranches = async (req, res) => {
     if (error.message === 'Una o más sucursales no existen') {
       return handleHttpError(res, error.message, 400);
     }
-    handleHttpError(res, ERROR_ADD_CAMPAIGN_BRANCHES, 500);
+    handleCatchError(res, 'ERROR_ADD_CAMPAIGN_BRANCHES', error);
   }
 };
 
@@ -263,7 +251,7 @@ const removeCampaignBranch = async (req, res) => {
       message: 'Sucursal removida de la campaña correctamente'
     });
   } catch (error) {
-    handleHttpError(res, ERROR_REMOVE_CAMPAIGN_BRANCH, 500);
+    handleCatchError(res, 'ERROR_REMOVE_CAMPAIGN_BRANCH', error);
   }
 };
 
@@ -281,7 +269,7 @@ const getCampaignStats = async (req, res) => {
       data: stats
     });
   } catch (error) {
-    handleHttpError(res, ERROR_GET_CAMPAIGN_STATS, 500);
+    handleCatchError(res, 'ERROR_GET_CAMPAIGN_STATS', error);
   }
 };
 

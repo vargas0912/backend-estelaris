@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError, handleCatchError } = require('../utils/handleErorr');
 
 const {
   getAllAddresses,
@@ -41,7 +41,7 @@ const getRecord = async(req, res) => {
 
     res.send({ address });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -56,7 +56,7 @@ const getRecordsByCustomer = async(req, res) => {
     const addresses = await getAddressesByCustomer(customerId);
     res.send({ addresses });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_CUSTOMER -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_CUSTOMER', error);
   }
 };
 
@@ -77,7 +77,7 @@ const addRecord = async(req, res) => {
 
     res.send({ address });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -98,7 +98,7 @@ const updateRecord = async(req, res) => {
 
     res.send({ address });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -119,7 +119,7 @@ const deleteRecord = async(req, res) => {
 
     res.send({ address });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

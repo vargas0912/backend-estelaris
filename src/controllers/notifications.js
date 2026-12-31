@@ -1,7 +1,7 @@
 const { matchedData } = require('express-validator');
 
 const { ROLE } = require('../constants/roles');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -23,11 +23,7 @@ const {
  * @param {string} prefix Message prefix for unexpected errors
  */
 const sendError = (res, error, prefix) => {
-  if (error && error.status) {
-    handleHttpError(res, error.message, error.status);
-    return;
-  }
-  handleHttpError(res, `${prefix} --> ${error}`, 400);
+  handleCatchError(res, prefix, error);
 };
 
 /**

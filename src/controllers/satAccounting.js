@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError } = require('../utils/handleErorr');
 const { generateCatalog, generateVouchers } = require('../services/satAccounting.service');
 
 const ERROR_STATUS_MAP = {
@@ -20,7 +20,7 @@ const postCatalog = async (req, res) => {
     res.set('Content-Disposition', `attachment; filename="catalogo_cuentas_${periodId}.xml"`);
     return res.status(200).send(result.xml);
   } catch (e) {
-    handleHttpError(res, 'ERROR_GENERATING_CATALOG', 500);
+    handleServerError(res, 'ERROR_GENERATING_CATALOG', e);
   }
 };
 
@@ -37,7 +37,7 @@ const postVouchers = async (req, res) => {
     res.set('Content-Disposition', `attachment; filename="polizas_${periodId}.xml"`);
     return res.status(200).send(result.xml);
   } catch (e) {
-    handleHttpError(res, 'ERROR_GENERATING_VOUCHERS', 500);
+    handleServerError(res, 'ERROR_GENERATING_VOUCHERS', e);
   }
 };
 

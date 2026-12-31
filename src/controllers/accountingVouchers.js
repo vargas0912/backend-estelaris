@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -65,7 +65,7 @@ const getById = async (req, res) => {
 
     res.send({ voucher });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -83,7 +83,7 @@ const create = async (req, res) => {
 
     res.send({ voucher: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -99,7 +99,7 @@ const update = async (req, res) => {
 
     res.send({ voucher: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -115,7 +115,7 @@ const apply = async (req, res) => {
 
     res.send({ voucher: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_APPLY_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_APPLY_RECORD', error);
   }
 };
 
@@ -131,7 +131,7 @@ const cancel = async (req, res) => {
 
     res.send({ voucher: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_CANCEL_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CANCEL_RECORD', error);
   }
 };
 
@@ -147,7 +147,7 @@ const remove = async (req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 
@@ -180,7 +180,7 @@ const generate = async (req, res) => {
     } else if (error.message === 'NOT_FOUND') {
       handleHttpError(res, 'NOT_FOUND', 404);
     } else {
-      handleHttpError(res, `ERROR_GENERATE_VOUCHER -> ${error}`, 400);
+      handleCatchError(res, 'ERROR_GENERATE_VOUCHER', error);
     }
   }
 };
