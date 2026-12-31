@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const {
@@ -41,7 +41,7 @@ const getRecord = async (req, res) => {
 
     res.send({ transfer });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -58,7 +58,7 @@ const getRecordsByFromBranch = async (req, res) => {
 
     res.send(buildPaginationResponse('transfers', result.transfers, result.total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_FROM_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_FROM_BRANCH', error);
   }
 };
 
@@ -75,7 +75,7 @@ const getRecordsByToBranch = async (req, res) => {
 
     res.send(buildPaginationResponse('transfers', result.transfers, result.total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_TO_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_TO_BRANCH', error);
   }
 };
 
@@ -98,7 +98,7 @@ const addRecord = async (req, res) => {
 
     res.send({ transfer: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -124,7 +124,7 @@ const updateRecord = async (req, res) => {
 
     res.send({ transfer: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -157,7 +157,7 @@ const dispatchRecord = async (req, res) => {
 
     res.send({ transfer: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DISPATCH_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DISPATCH_RECORD', error);
   }
 };
 
@@ -195,7 +195,7 @@ const receiveRecord = async (req, res) => {
 
     res.send({ transfer: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_RECEIVE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_RECEIVE_RECORD', error);
   }
 };
 
@@ -223,7 +223,7 @@ const deleteRecord = async (req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

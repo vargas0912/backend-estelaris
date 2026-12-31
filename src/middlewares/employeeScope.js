@@ -1,5 +1,5 @@
 const { employees } = require('../models/index');
-const { handleHttpError, handleForbidden } = require('../utils/handleErorr');
+const { handleForbidden, handleServerError } = require('../utils/handleErorr');
 
 /**
  * Middleware que verifica que el usuario autenticado tiene un empleado vinculado.
@@ -19,7 +19,7 @@ const employeeScope = async (req, res, next) => {
     req.employee = employee;
     next();
   } catch (error) {
-    return handleHttpError(res, 'EMPLOYEE_SCOPE_ERROR', 500);
+    return handleServerError(res, 'EMPLOYEE_SCOPE_ERROR', error);
   }
 };
 

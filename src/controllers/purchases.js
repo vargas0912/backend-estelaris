@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 const { getAllowedBranchIds, canAccessBranch } = require('../utils/branchAccess');
 const { purchases: purchasesModel } = require('../models/index');
@@ -52,7 +52,7 @@ const getRecord = async (req, res) => {
 
     res.send({ purchase });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -64,7 +64,7 @@ const getRecordsBySupplier = async (req, res) => {
     const { purchases, total } = await getPurchasesBySupplier(data.supplier_id, page, limit, branchIds);
     res.send(buildPaginationResponse('purchases', purchases, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_SUPPLIER -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_SUPPLIER', error);
   }
 };
 
@@ -82,7 +82,7 @@ const getRecordsByBranch = async (req, res) => {
     const { purchases, total } = await getPurchasesByBranch(data.branch_id, page, limit, search, data.sortBy, data.sortOrder);
     res.send(buildPaginationResponse('purchases', purchases, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_BRANCH -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_BRANCH', error);
   }
 };
 
@@ -106,7 +106,7 @@ const addRecord = async (req, res) => {
 
     res.send({ purchase });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -133,7 +133,7 @@ const updateRecord = async (req, res) => {
 
     res.send({ purchase });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -160,7 +160,7 @@ const cancelRecord = async (req, res) => {
 
     res.send({ purchase: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_CANCEL_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_CANCEL_RECORD', error);
   }
 };
 
@@ -187,7 +187,7 @@ const deleteRecord = async (req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 
@@ -215,7 +215,7 @@ const receiveRecord = async (req, res) => {
 
     res.send({ purchase: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_RECEIVE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_RECEIVE_RECORD', error);
   }
 };
 

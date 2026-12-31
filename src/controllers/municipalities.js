@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 const { getPaginationParams, buildPaginationResponse } = require('../utils/pagination');
 
 const { getMunicipality, getMunicipalitiesByStateId, getAll: getAllMunicipalities, addMunicipality, updateMunicipality, deleteMunicipality } = require('../services/municipalities');
@@ -21,7 +21,7 @@ const getById = async(req, res) => {
 
     res.send({ data });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -35,7 +35,7 @@ const getByStateId = async(req, res) => {
 
     res.send(buildPaginationResponse('municipalities', municipalities, total, page, limit));
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -45,7 +45,7 @@ const getAll = async(req, res) => {
     const { municipalities } = await getAllMunicipalities(search, limit);
     res.send({ municipalities });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS', error);
   }
 };
 
@@ -60,7 +60,7 @@ const addRecord = async(req, res) => {
     const municipality = await addMunicipality(data);
     res.status(201).send({ municipality });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -81,7 +81,7 @@ const updateRecord = async(req, res) => {
 
     res.send({ municipality });
   } catch (error) {
-    handleHttpError(res, `ERROR_UPDATE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_UPDATE_RECORD', error);
   }
 };
 
@@ -102,7 +102,7 @@ const deleteRecord = async(req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

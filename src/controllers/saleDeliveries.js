@@ -1,5 +1,5 @@
 const { matchedData } = require('express-validator');
-const { handleHttpError } = require('../utils/handleErorr');
+const { handleHttpError, handleCatchError } = require('../utils/handleErorr');
 
 const {
   getDelivery,
@@ -22,7 +22,7 @@ const getRecord = async (req, res) => {
 
     res.send({ delivery });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORD -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORD', error);
   }
 };
 
@@ -32,7 +32,7 @@ const getRecordsBySale = async (req, res) => {
     const deliveries = await getDeliveriesBySale(saleId);
     res.send({ deliveries });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_RECORDS_BY_SALE -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_RECORDS_BY_SALE', error);
   }
 };
 
@@ -47,7 +47,7 @@ const getAssignedToMe = async (req, res) => {
 
     res.send({ deliveries });
   } catch (error) {
-    handleHttpError(res, `ERROR_GET_ASSIGNED_TO_ME -> ${error}`, 400);
+    handleCatchError(res, 'ERROR_GET_ASSIGNED_TO_ME', error);
   }
 };
 
@@ -66,7 +66,7 @@ const addRecord = async (req, res) => {
 
     res.send({ delivery });
   } catch (error) {
-    handleHttpError(res, `ERROR_ADDING_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_ADDING_RECORD', error);
   }
 };
 
@@ -89,7 +89,7 @@ const makeTransition = (targetStatus) => async (req, res) => {
 
     res.send({ delivery: result });
   } catch (error) {
-    handleHttpError(res, `ERROR_TRANSITION_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_TRANSITION_RECORD', error);
   }
 };
 
@@ -110,7 +110,7 @@ const deleteRecord = async (req, res) => {
 
     res.send({ result });
   } catch (error) {
-    handleHttpError(res, `ERROR_DELETE_RECORD --> ${error}`, 400);
+    handleCatchError(res, 'ERROR_DELETE_RECORD', error);
   }
 };
 

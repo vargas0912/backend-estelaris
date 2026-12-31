@@ -1,5 +1,5 @@
 const { userBranches } = require('../models/index');
-const { handleHttpError, handleForbidden } = require('../utils/handleErorr');
+const { handleHttpError, handleForbidden, handleServerError } = require('../utils/handleErorr');
 const { ROLE } = require('../constants/roles');
 const { BRANCH_SCOPE } = require('../constants/errors');
 
@@ -31,7 +31,7 @@ const branchScope = async(req, res, next) => {
     req.branchId = branchId;
     next();
   } catch (error) {
-    return handleHttpError(res, 'BRANCH_SCOPE_ERROR', 500);
+    return handleServerError(res, 'BRANCH_SCOPE_ERROR', error);
   }
 };
 

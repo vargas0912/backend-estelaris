@@ -52,7 +52,7 @@ describe('handleServerError', () => {
     expect(body.code).toBe('ERROR_GET_RECORDS');
     expect(body.error).toBe('Ocurrió un error inesperado. Intenta de nuevo más tarde.');
     expect(JSON.stringify(body)).not.toMatch(/secret detail/);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('secret detail'));
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('secret detail'), expect.any(Object));
     logSpy.mockRestore();
   });
 });
