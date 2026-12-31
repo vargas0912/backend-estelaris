@@ -28,6 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Mostrar la IP pública del runner
+        # Para que soporte de Hostinger pueda revisar si una IP de GitHub fue bloqueada.
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          IP=$(curl -fsS --max-time 10 https://api.ipify.org || echo "no disponible")
+          echo "IP pública del runner: $IP"
+          echo "::notice title=IP del runner::$IP"
       - name: Desplegar backend-estelaris en staging
         env:
           SSH_KEY: ${{ secrets.DEPLOY_STAGING_SSH_KEY }}
