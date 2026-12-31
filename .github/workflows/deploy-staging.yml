@@ -11,6 +11,11 @@ on:
     types: [completed]
     branches: [develop]
   workflow_dispatch:
+    inputs:
+      simular_falla:
+        description: 'Fallar el primer intento antes de conectar (prueba del relanzamiento automático)'
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-staging
@@ -28,7 +33,13 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_STAGING_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           HOST: ${{ secrets.DEPLOY_HOST }}
+          SIMULAR_FALLA: ${{ inputs.simular_falla }}
+          INTENTO: ${{ github.run_attempt }}
         run: |
+          if [ "$SIMULAR_FALLA" = "true" ] && [ "$INTENTO" = "1" ]; then
+            echo "::error::Falla simulada en el primer intento. El relanzamiento automático debe desplegar en el segundo."
+            exit 1
+          fi
           if [ -z "$SSH_KEY" ]; then
             echo "::notice::Staging aún no está configurado (falta el secret DEPLOY_STAGING_SSH_KEY). No se desplegó nada."
             exit 0
