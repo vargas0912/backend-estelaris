@@ -1,0 +1,31 @@
+name: Relanzar despliegue fallido
+
+# Cuando un despliegue falla en su primer intento, lo relanza una sola vez.
+# El relanzamiento corre en otra máquina de GitHub (otra IP), que es lo que
+# ha resuelto las fallas de "Connection timed out" al puerto 22 del VPS.
+# GitHub solo usa este workflow cuando está en la rama por defecto (main).
+on:
+  workflow_run:
+    workflows: [Deploy, Deploy staging]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  relanzar:
+    # Solo el primer intento fallido: el segundo ya no se relanza.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Relanzar los jobs que fallaron
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+        run: |
+          echo "Relanzando '$RUN_NAME' (run $RUN_ID) en 60 segundos."
+          sleep 60
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
